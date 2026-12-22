@@ -74,6 +74,32 @@ Protected HTTP requests check signed JWT claims and PostgreSQL user, device and 
 
 WebSockets are outside this checkpoint. Future connections must check the same database state at handshake, deny new protected actions after revocation and disconnect existing sockets on a revocation notification. Recheck on a timer (proposed maximum 30 seconds) and at token expiry to cover lost events. No socket disconnect guarantee is implemented yet.
 
+## Checkpoint 2.5 requirements for browser tabs
+
+These are future browser requirements. The server's strict replay detection stays in effect, with no grace period.
+
+### One lock for all cookie changes
+
+Use one exclusive [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) named `relay-auth` across all tabs on the configured origin. Login (OTP verification), refresh, logout and logout-all must acquire this same lock before sending a request. Never hold it while waiting for the user to enter an OTP. Combine simultaneous refresh requests within one tab into a single pending operation.
+
+1. After acquiring the lock, check shared, non-secret session state again. Cancel queued work if logout, a different login or a requirement to sign in again invalidated it. Never replay a pending request under a different account.
+2. Each waiting tab that still needs an access token sends its own refresh in turn. Start the request inside the lock so the browser attaches the latest HttpOnly cookie. For example, tab A rotates the cookie, then tab B uses A's replacement to obtain its own access token.
+3. Hold the lock until the response has arrived, the browser has processed any cookie change, and the tab has handled the response and updated shared state. Keep access tokens in that tab's memory. Never broadcast or persist tokens, cookies or response bodies. Cross-tab notifications may carry only non-secret state changes, such as logout or a changed login generation.
+
+### Timeouts and interruptions
+
+- **Waiting for the lock.** On timeout, cancel the queued acquisition and offer retry. No request was sent. Never steal the lock or bypass it.
+- **After dispatch.** Mark the operation pending in shared, non-secret state before sending it. If the response times out, abort and await settlement before releasing the lock. The server may already have committed. Clear in-memory credentials, mark sign-in required across tabs and cancel queued refreshes before releasing the lock. Never automatically retry the uncertain rotation. If logout was interrupted, report that server revocation is unconfirmed.
+- **Tab closed during a request.** If the next lock holder finds an unresolved pending marker, treat it as a lost response. Require explicit sign-in before refreshing again. Check this state on startup and resume so missed notifications cannot restart an old session.
+
+### When Web Locks are unavailable
+
+Check `window.isSecureContext` and `navigator.locks.request` before starting browser authentication. If either is unavailable, keep the status page accessible, disable automatic session restoration and cookie-changing authentication requests, and explain how to reopen Relay in a supported browser. Do not assume a single tab, use an unlocked retry or claim server logout succeeded.
+
+Plain HTTP on a LAN address such as `http://192.168.1.20` normally lacks a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts). Use trusted HTTPS for LAN access. For local development on the same machine, use the configured loopback origin. Keep `WEB_ORIGIN` aligned with the browser URL.
+
+**Browser acceptance tests.** Cover simultaneous refreshes from two tabs, login and logout racing a queued refresh, both timeout cases, a tab closing mid-rotation, missing Web Locks and plain HTTP on a LAN address. Verify sequential cookie rotation without token broadcasts, no refresh after logout or an uncertain result, and continued family revocation on genuine replay.
+
 ## Future native clients
 
 The planned web flow keeps access tokens in memory and the refresh token in an HttpOnly cookie. A separate native exchange will return the opaque refresh token in the HTTPS response body after verification and rotation. The browser flow must never return that value to JavaScript. Native clients will replace their stored token on each rotation, keep access tokens in memory and remove credentials on logout or revocation. Never include tokens in URLs, logs, analytics or ordinary preferences.
