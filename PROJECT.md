@@ -12,8 +12,8 @@ Windows 11, PowerShell, Docker Desktop, Git. I know Python, FastAPI,
 PostgreSQL, Redis and Docker at an intermediate level.
 \
 
-Project root: D:\Chatting Platform\Chat-platform-
-The path contains a space, so quote it in commands.
+Project root: the repository checkout.
+The path may contain spaces, so quote it in commands.
 backend/ and frontend/ folders already exist. Inspect the project first, use
 those folders, and ask before overwriting any existing file.
 \

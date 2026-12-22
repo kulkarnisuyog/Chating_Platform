@@ -10,12 +10,12 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_USER: relay
       POSTGRES_DB: relay
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
-    ports: ["127.0.0.1:5433:5432"]
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "relay", "-d", "relay"]
@@ -23,7 +23,7 @@ services:
       timeout: 2s
       retries: 20
   redis:
-    image: redis:8-alpine
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -36,19 +36,24 @@ services:
       db: {condition: service_healthy}
   api:
     <<: *backend
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:${API_HOST_PORT:-8000}:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 5s
-      timeout: 3s
+      timeout: 4s
       retries: 10
   web:
     build: ./frontend
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:${WEB_HOST_PORT:-3000}:3000"]
     depends_on:
-      api: {condition: service_started}
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
 volumes:
   pgdata: {}

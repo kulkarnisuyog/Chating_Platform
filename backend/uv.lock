@@ -637,19 +637,19 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "alembic", specifier = ">=1.16,<2" },
-    { name = "asyncpg", specifier = ">=0.30,<1" },
-    { name = "fastapi", specifier = ">=0.120,<1" },
-    { name = "pydantic-settings", specifier = ">=2.10,<3" },
-    { name = "redis", specifier = ">=6" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3" },
-    { name = "uvicorn", specifier = ">=0.38,<1" },
+    { name = "alembic", specifier = "==1.20.1" },
+    { name = "asyncpg", specifier = "==0.32.0" },
+    { name = "fastapi", specifier = "==0.168.4" },
+    { name = "pydantic-settings", specifier = "==2.16.4" },
+    { name = "redis", specifier = "==8.2.1" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.10" },
+    { name = "uvicorn", specifier = "==0.58.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx2" },
-    { name = "pytest", specifier = ">=8" },
+    { name = "httpx2", specifier = "==2.18.1" },
+    { name = "pytest", specifier = "==9.2.0" },
 ]
 
 [[package]]

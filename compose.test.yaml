@@ -3,9 +3,9 @@ services:
     build:
       context: ./backend
       target: test
-    image: relay-api-tests
+    image: ${COMPOSE_PROJECT_NAME}-api-tests
   web:
     build:
       context: ./frontend
       target: test
-    image: relay-web-tests
+    image: ${COMPOSE_PROJECT_NAME}-web-tests
