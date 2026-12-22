@@ -5,8 +5,27 @@ function Test-RelayHealth([int]$Expected) {
     if ($LASTEXITCODE) { throw "Health check failed (expected readiness $Expected)" }
 }
 
+function Restore-RelayRedis {
+    docker compose @options start redis
+    if ($LASTEXITCODE) { throw 'Redis restart failed' }
+    $redisId = docker compose @options ps -q redis
+    if ($LASTEXITCODE -or !$redisId) { throw 'Redis container unavailable' }
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 60) {
+        $health = docker inspect --format '{{.State.Health.Status}}' $redisId
+        if ($LASTEXITCODE) { throw 'Could not inspect Redis health' }
+        if ($health -eq 'healthy') {
+            docker compose @options exec -T api python check_health.py 200
+            if ($LASTEXITCODE -eq 0) { return }
+        }
+        Start-Sleep -Seconds 1
+    }
+    throw 'Timed out after 60s waiting for healthy Redis and HTTP 200 readiness.'
+}
+
+$result = 0
+Push-Location -LiteralPath $PSScriptRoot
 try {
-    Push-Location -LiteralPath $PSScriptRoot
     $options = @()
     if (Test-Path -LiteralPath .env.development) {
         $options = @('--env-file', '.env.development', '--env-file', '.env')
@@ -16,15 +35,18 @@ try {
         docker compose @options stop redis
         if ($LASTEXITCODE) { throw 'Redis stop failed' }
         Test-RelayHealth 503
+    } catch {
+        $result = if ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
+        [Console]::Error.WriteLine($_.Exception.Message)
     } finally {
-        docker compose @options start --wait redis
-        if ($LASTEXITCODE) { throw 'Redis restart failed' }
+        try {
+            Restore-RelayRedis
+        } catch {
+            [Console]::Error.WriteLine("Redis recovery failed: $($_.Exception.Message)")
+            if ($result -eq 0) { $result = 1 }
+        }
     }
-    Test-RelayHealth 200
-} catch {
-    [Console]::Error.WriteLine($_.Exception.Message)
-    exit 1
 } finally {
     Pop-Location
 }
-exit 0
+exit $result

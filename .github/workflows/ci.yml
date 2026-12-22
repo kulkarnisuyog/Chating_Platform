@@ -11,6 +11,7 @@ jobs:
       POSTGRES_HOST_PORT: 15433
       WEB_HOST_PORT: 13000
     steps:
+      - run: docker compose version
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false

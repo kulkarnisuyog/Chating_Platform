@@ -11,17 +11,34 @@ check_health() {
 }
 
 restore_redis() {
+    docker compose start redis || return 1
+    redis_id=$(docker compose ps -q redis) || return 1
+    [ -n "$redis_id" ] || return 1
+    deadline=$(($(date +%s) + 60))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        health=$(docker inspect --format '{{.State.Health.Status}}' "$redis_id") || return 1
+        if [ "$health" = healthy ] && check_health 200; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "Timed out after 60s waiting for healthy Redis and HTTP 200 readiness." >&2
+    return 1
+}
+
+finish() {
     result=$?
     trap - EXIT
-    docker compose start --wait redis || result=1
+    if ! restore_redis; then
+        echo "Redis recovery failed." >&2
+        if [ "$result" -eq 0 ]; then result=1; fi
+    fi
     exit "$result"
 }
 
-trap restore_redis EXIT
+# One recovery attempt on both the success and failure paths.
+trap finish EXIT
 trap 'exit 1' HUP INT TERM
 check_health 200
 docker compose stop redis
 check_health 503
-docker compose start --wait redis
-trap - EXIT HUP INT TERM
-check_health 200
