@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     otp_ttl_seconds: int = Field(default=300, gt=0, le=600)
     otp_resend_seconds: int = Field(default=60, gt=0)
     otp_max_attempts: int = Field(default=5, gt=0)
+    otp_phone_requests: int = Field(default=3, gt=0)
+    otp_phone_daily: int = Field(default=10, gt=0)
+    otp_ip_requests: int = Field(default=10, gt=0)
+    otp_phone_failures: int = Field(default=10, gt=0)
+    otp_ip_failures: int = Field(default=30, gt=0)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @model_validator(mode="after")

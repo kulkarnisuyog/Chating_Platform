@@ -1,0 +1,13 @@
+# Overlay for disposable ingress tests only. Never deploy this probe.
+services:
+  api:
+    build:
+      target: test
+    image: ${COMPOSE_PROJECT_NAME}-probe
+    environment:
+      OTP_IP_REQUESTS: 10
+    command: ["python", "-m", "tests.ingress_probe"]
+  client:
+    image: ${COMPOSE_PROJECT_NAME}-probe
+    command: ["python", "tests/probe_client.py"]
+    profiles: [probe]

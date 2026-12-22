@@ -17,7 +17,7 @@ try {
             $template = $template.Replace("$key=", "$key=$(New-RelaySecret)")
         }
         New-Item -Path .env -ItemType File -Value $template | Out-Null
-    } elseif ($InitializeDevelopment) {
+    } elseif ($InitializeDevelopment -and !(Test-Path -LiteralPath .env.development)) {
         $existing = Get-Content -LiteralPath .env
         if (($existing -match '^\s*APP_ENV\s*=') -and !($existing -match '^APP_ENV=development$')) {
             throw 'Development initialization requires APP_ENV=development or an absent APP_ENV.'
@@ -31,12 +31,21 @@ try {
                 }
             }
         }
-        if ($additions) { Add-Content -LiteralPath .env -Value (@('') + $additions) -Encoding ASCII }
+        if ($additions) {
+            New-Item -Path .env.development -ItemType File -Value ($additions -join "`n") | Out-Null
+        }
     }
-    docker compose up -d --build --wait --wait-timeout 180
+    $options = @()
+    if (Test-Path -LiteralPath .env.development) {
+        $options = @('--env-file', '.env.development', '--env-file', '.env')
+    }
+    docker compose @options up -d --build --wait --wait-timeout 180
     if ($LASTEXITCODE) { throw 'Compose startup failed. See README troubleshooting.' }
-    docker compose ps
+    docker compose @options ps
     if ($LASTEXITCODE) { throw 'Could not list services' }
+    $address = docker compose @options port nginx 8080
+    if ($LASTEXITCODE) { throw 'Nginx port unavailable' }
+    Write-Output "Relay http://$address/  API docs http://$address/docs"
 } finally {
     Pop-Location
 }

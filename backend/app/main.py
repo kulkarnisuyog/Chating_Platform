@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import uvicorn
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
@@ -13,6 +14,8 @@ from app.core.config import Settings
 from app.core.logging import configure, log
 from app.db.session import make_engine, session_factory
 from app.health import router
+from app.modules.auth.router import router as auth_router
+from app.modules.auth.service import OtpService
 
 
 @asynccontextmanager
@@ -28,6 +31,7 @@ async def lifespan(app):
         cache = Redis(host=settings.redis_host, socket_connect_timeout=1,
                       socket_timeout=1, retry=Retry(NoBackoff(), 0))
         app.state.redis = cache
+        app.state.otp = OtpService(settings, cache)
         yield
     except Exception:
         log.exception("startup_failed")
@@ -44,6 +48,13 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(router)
+app.include_router(auth_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request: Request, exc: RequestValidationError):
+    # Never reflect a phone number or submitted OTP in validation errors.
+    return JSONResponse({"detail": "Invalid request"}, status_code=422)
 
 
 @app.middleware("http")
@@ -58,6 +69,8 @@ async def access_log(request: Request, call_next):
         error = exc
         response = JSONResponse({"detail": "Internal error"}, status_code=500)
     response.headers["X-Request-ID"] = request_id
+    if request.scope['path'].startswith("/api/v1/auth/"):
+        response.headers["Cache-Control"] = "no-store"
     method = request.method
     log.log(40 if error else 20, "request", exc_info=error, extra={
         "request_id": request_id,
@@ -70,5 +83,10 @@ async def access_log(request: Request, call_next):
     return response
 
 
+def serve():
+    uvicorn.run(app, uds="/run/relay/api.sock", proxy_headers=False,
+                log_config=None, access_log=False)
+
+
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None, access_log=False)
+    serve()

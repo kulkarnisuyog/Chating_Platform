@@ -1,10 +1,12 @@
-# Relay · Phase 2.1
+# Relay · Phase 2.2
 
-The status page and health API are available. Checkpoint 2.1 adds the [identity schema](docs/database.md) and [authentication settings](docs/authentication.md). Login and profile screens are planned for later checkpoints.
+Nginx serves the status page, health checks and development phone verification API on one origin. See the [identity schema](docs/database.md) and [OTP contract and limits](docs/authentication.md). Login screens, sessions and tokens are still pending.
 
 ## Upgrading a Phase 1 development checkout
 
-For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, adds missing authentication secrets, preserves existing values and applies migration 0002. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
+For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migration 0002. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
+
+When the sidecar exists, setup and verification load it first, then `.env`. For manual Compose commands in such checkouts, use `docker compose --env-file .env.development --env-file .env` in place of `docker compose` below.
 
 Regular setup leaves an existing `.env` unchanged. An absent or unknown APP_ENV prevents startup. A production configuration must disable the mock provider.
 
@@ -30,6 +32,18 @@ Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with
 
 Open [Relay](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Select **Check again** to refresh the status.
 
+### Local URLs through Nginx
+
+| Route | Default URL |
+| --- | --- |
+| Status page | [Relay](http://127.0.0.1:3000/) |
+| Interactive API | [Swagger UI](http://127.0.0.1:3000/docs) |
+| Liveness and readiness | [Live](http://127.0.0.1:3000/health/live) · [Ready](http://127.0.0.1:3000/health/ready) |
+| Request an OTP | POST `http://127.0.0.1:3000/api/v1/auth/otp/request` |
+| Verify it once | POST `http://127.0.0.1:3000/api/v1/auth/otp/verify` |
+
+The former direct API port 8000 is closed. Existing API_HOST_PORT entries have no effect. Docker Desktop can map all host traffic to one gateway address, so local browsers may share an IP quota. Follow the [production deployment check](docs/authentication.md#production-deployment-check) before exposing any service.
+
 ## Tests and verification
 
 The test scripts build an isolated stack with temporary PostgreSQL and Redis storage. They can run without the development stack. Verification briefly interrupts the running development Redis service and requires setup first.
@@ -40,7 +54,7 @@ The test scripts build an isolated stack with temporary PostgreSQL and Redis sto
 | Simulate a Redis outage | `.\verify.ps1` | `./verify.sh` |
 | Stop services, keeping data | `docker compose stop` | `docker compose stop` |
 
-Verification runs HTTP checks from the API container. It checks request IDs and expects direct and Next.js readiness to go from 200 to 503 and back to 200 while liveness stays at 200. On a failed check it exits nonzero and attempts to restore Redis. If Docker was interrupted, rerun setup.
+Verification runs HTTP checks from the API container. It checks the web page and request IDs and expects readiness through Nginx to go from 200 to 503 and back to 200 while liveness stays at 200. On a failed check it exits nonzero and attempts to restore Redis. If Docker was interrupted, rerun setup.
 
 ## Ports and separate checkouts
 
@@ -49,7 +63,6 @@ Edit these settings in `.env` and rerun setup. Ports bind to localhost. Redis st
 | Setting | Default |
 | --- | --- |
 | `WEB_HOST_PORT` | 3000 |
-| `API_HOST_PORT` | 8000 |
 | `POSTGRES_HOST_PORT` | 5433 |
 
 For a second checkout, set a unique `COMPOSE_PROJECT_NAME` and unused ports **before** first setup to isolate the database and services. Keep these values for subsequent commands. For example, in PowerShell set the following in the same terminal.
@@ -57,11 +70,10 @@ For a second checkout, set a unique `COMPOSE_PROJECT_NAME` and unused ports **be
 ```powershell
 $env:COMPOSE_PROJECT_NAME = 'relay-alt'
 $env:WEB_HOST_PORT = '13000'
-$env:API_HOST_PORT = '18000'
 $env:POSTGRES_HOST_PORT = '15433'
 ```
 
-In a POSIX shell use `export COMPOSE_PROJECT_NAME=relay-alt WEB_HOST_PORT=13000 API_HOST_PORT=18000 POSTGRES_HOST_PORT=15433`. Shell variables override `.env`. To persist these choices, put the same settings in the generated `.env`. The default project name is `relay-foundation`.
+In a POSIX shell use `export COMPOSE_PROJECT_NAME=relay-alt WEB_HOST_PORT=13000 POSTGRES_HOST_PORT=15433`. Shell variables override `.env`. To persist these choices, put the same settings in the generated `.env`. The default project name is `relay-foundation`.
 
 ## Troubleshooting
 

@@ -2,6 +2,10 @@
 set -eu
 cd "$(dirname "$0")"
 
+if [ -f .env.development ]; then
+    export COMPOSE_ENV_FILES=.env.development,.env
+fi
+
 check_health() {
     docker compose exec -T api python check_health.py "$1"
 }
