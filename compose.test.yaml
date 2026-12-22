@@ -1,0 +1,11 @@
+services:
+  api:
+    build:
+      context: ./backend
+      target: test
+    image: relay-api-tests
+  web:
+    build:
+      context: ./frontend
+      target: test
+    image: relay-web-tests

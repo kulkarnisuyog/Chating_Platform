@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-slate-50);
+  color: var(--color-slate-950);
+}
+@media (prefers-color-scheme: dark) {
+  body { background: var(--color-slate-950); color: var(--color-slate-50); }
+}
