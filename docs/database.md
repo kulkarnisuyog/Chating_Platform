@@ -1,0 +1,16 @@
+# Identity schema
+
+Alembic revision `0002` follows the unmodified `0001` baseline. PostgreSQL owns account and session state. All IDs are UUIDs and all timestamps are timezone-aware. The schema contains no message data or private device keys.
+
+| Table | Purpose and constraints |
+| --- | --- |
+| users | A unique normalized phone identifies the account at verification. A new account can await onboarding with both username and display name absent. Completing onboarding requires both fields. A unique lowercase username uses 5 to 32 ASCII letters, digits or underscores. The service will validate phone numbers before storage. |
+| devices | The unique pair of user and installation IDs also supports lookup by user. A trigger prevents changes to revoked rows. The unique pair stays reserved after revocation. A new installation ID and row are required. |
+| sessions | A foreign key links each session to its device. A partial unique index on device ID where revoked_at is null permits only one open session per device. Closed sessions remain available as history. |
+| refresh_tokens | Each token has a unique digest, a session reference, expiry and optional consumption, revocation and successor fields. The session links a rotation chain for future replay detection. |
+
+Session expiry is evaluated at request time. The index deliberately includes expired rows until explicitly closed. The future login transaction must lock the device, check revocation, mark any prior open session revoked and flush that change before inserting the replacement. Indexes on expiry timestamps will support cleanup.
+
+## Testing
+
+The test scripts use a standalone Compose file with a random project name, internal network, no published ports and temporary PostgreSQL and Redis storage. A session fixture checks the test hostnames and runs Alembic from an empty database. Tests compare mapped metadata with the database, downgrade the disposable schema to the baseline and reapply the migration. Never run a downgrade against a development database containing account data. Test cleanup uses Compose down only on the generated test project, without volume removal.

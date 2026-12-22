@@ -1,12 +1,13 @@
 import asyncio
 import json
 import logging
-import os
 import sys
 from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -16,8 +17,7 @@ from app.main import app
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setenv("POSTGRES_PASSWORD", os.getenv("POSTGRES_PASSWORD", "unused"))
+def client():
     with TestClient(app) as http:
         yield http
 
@@ -59,11 +59,12 @@ def test_log_safety(production):
         assert json.loads(output)["event"] == "redis_failed"
 
 
-def test_request_logs(capsys, monkeypatch):
-    monkeypatch.setenv("POSTGRES_PASSWORD", "unused")
+def test_request_logs(capsys):
     with TestClient(app) as client:
-        response = client.post("/private-canary?otp=canary", content="canary",
-                           headers={"Authorization": "Bearer canary", "Cookie": "id=canary"})
+        response = client.post(
+            "/private-canary?otp=canary", content="canary",
+            headers={"Authorization": "Bearer canary", "Cookie": "id=canary"},
+        )
     output = capsys.readouterr().out
     assert "canary" not in output
     for value in ("POST", "<unmatched>", "404", "duration_ms", response.headers["X-Request-ID"]):
@@ -75,7 +76,8 @@ def test_integration(client):
         async with app.state.sessions() as session:
             return await session.scalar(text("SELECT version_num FROM alembic_version"))
 
-    assert client.portal.call(current_revision) == "0001"
+    head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    assert client.portal.call(current_revision) == head
     assert client.get("/health/ready").json() == {
         "status": "ready", "postgres": True, "redis": True,
     }

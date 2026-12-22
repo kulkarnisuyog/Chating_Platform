@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -11,8 +11,29 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     redis_host: str = "localhost"
-    app_env: Literal["development", "production"] = "development"
+    app_env: Literal["development", "production"]
+    otp_provider: Literal["mock", "disabled"] = "disabled"
+    jwt_signing_secret: SecretStr = Field(min_length=32)
+    otp_secret: SecretStr = Field(min_length=32)
+    access_token_minutes: int = Field(default=10, gt=0, le=60)
+    refresh_idle_days: int = Field(default=30, gt=0)
+    session_max_days: int = Field(default=90, gt=0)
+    otp_ttl_seconds: int = Field(default=300, gt=0, le=600)
+    otp_resend_seconds: int = Field(default=60, gt=0)
+    otp_max_attempts: int = Field(default=5, gt=0)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    @model_validator(mode="after")
+    def validate_auth(self):
+        if self.otp_provider == "mock" and self.app_env != "development":
+            raise ValueError("Mock OTP requires explicit development mode")
+        if len({s.get_secret_value() for s in (
+            self.postgres_password, self.jwt_signing_secret, self.otp_secret
+        )}) != 3:
+            raise ValueError("Database and authentication secrets must be independent")
+        if self.refresh_idle_days > self.session_max_days:
+            raise ValueError("Refresh idle lifetime exceeds session lifetime")
+        return self
 
     @property
     def database_url(self) -> URL:

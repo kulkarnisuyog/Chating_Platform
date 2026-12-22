@@ -4,6 +4,7 @@ from alembic import context
 
 from app.core.config import Settings
 from app.core.logging import configure, log
+from app.db import models  # Register mapped tables before loading metadata.
 from app.db.session import Base, make_engine
 
 

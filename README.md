@@ -1,6 +1,12 @@
-# Relay · Phase 1
+# Relay · Phase 2.1
 
-A local status page and health API for the messenger described in [PROJECT.md](PROJECT.md).
+The status page and health API are available. Checkpoint 2.1 adds the [identity schema](docs/database.md) and [authentication settings](docs/authentication.md). Login and profile screens are planned for later checkpoints.
+
+## Upgrading a Phase 1 development checkout
+
+For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, adds missing authentication secrets, preserves existing values and applies migration 0002. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
+
+Regular setup leaves an existing `.env` unchanged. An absent or unknown APP_ENV prevents startup. A production configuration must disable the mock provider.
 
 ## Quick start
 
@@ -20,13 +26,13 @@ If Windows blocks local scripts, run the trusted checkout with a process-only po
 ./setup.sh
 ```
 
-Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with a random database password only when absent. It builds the images, applies migrations and waits for healthy services. The migration container should exit with code 0. Rerun setup after code changes. Existing settings and database volumes are preserved.
+Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with an independent database password and two authentication secrets only when absent. It builds the images, applies migrations and waits for healthy services. The migration container should exit with code 0. Rerun setup after code changes. Existing settings and database volumes are preserved.
 
 Open [Relay](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Select **Check again** to refresh the status.
 
 ## Tests and verification
 
-Run these after setup on a local stack only. Run tests before verification because verification briefly interrupts Redis.
+The test scripts build an isolated stack with temporary PostgreSQL and Redis storage. They can run without the development stack. Verification briefly interrupts the running development Redis service and requires setup first.
 
 | Task | PowerShell | macOS and Linux |
 | --- | --- | --- |
