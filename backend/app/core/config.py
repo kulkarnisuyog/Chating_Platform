@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     otp_ip_requests: int = Field(default=10, gt=0)
     otp_phone_failures: int = Field(default=10, gt=0)
     otp_ip_failures: int = Field(default=30, gt=0)
+    search_per_minute: int = Field(default=30, gt=0)
+    search_per_day: int = Field(default=300, gt=0)
+    lookup_per_minute: int = Field(default=60, gt=0)
+    lookup_per_day: int = Field(default=600, gt=0)
+    profile_edits_per_15m: int = Field(default=10, gt=0)
+    device_renames_per_15m: int = Field(default=10, gt=0)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @model_validator(mode="after")

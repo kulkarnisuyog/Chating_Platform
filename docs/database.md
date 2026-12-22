@@ -14,3 +14,7 @@ Session expiry is evaluated at request time. The index deliberately includes exp
 ## Testing
 
 The test scripts use a standalone Compose file with a random project name, internal network, no published ports and temporary PostgreSQL and Redis storage. A session fixture checks the test hostnames and runs Alembic from an empty database. Tests compare mapped metadata with the database, downgrade the disposable schema to the baseline and reapply the migration. Never run a downgrade against a development database containing account data. Test cleanup uses Compose down only on the generated test project, without volume removal.
+
+## Username assignment
+
+Revision `0004` adds a PostgreSQL trigger on insert and username updates. It rejects [reserved names](profiles.md) on assignment and prevents changing or clearing an assigned username even through SQL. Existing rows are preserved. The unique constraint decides concurrent claims across accounts. The account lock serializes changes from multiple sessions of the same user. Downgrading this revision removes the trigger and its function without changing data.

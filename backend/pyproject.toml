@@ -12,6 +12,7 @@ dependencies = [
  "pydantic-settings==2.16.4",
  "phonenumbers==9.0.46",
  "pyjwt==2.15.1",
+ "regex==2026.12.19",
 ]
 
 [dependency-groups]

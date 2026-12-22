@@ -18,7 +18,7 @@ Use the local [API documentation](http://127.0.0.1:3000/docs) with fictional pho
 2. HTTP 202 returns `challenge_id`, `expires_in`, `resend_after` and, only with the development mock, `development_otp`. Keep this six-digit string private. Responses are marked no-store.
 3. POST `/api/v1/auth/otp/verify` with the same `phone`, the returned `challenge_id` and the six digits in `code`. Supply the browser headers below. An optional `installation_id` UUID identifies this browser installation. Persist the returned identifier for subsequent logins. Verification consumes the server-side Redis challenge before starting a PostgreSQL transaction. A failed transaction requires a new challenge. Extra client claims such as `verified` are rejected. A second use fails.
 
-HTTP 200 returns `access_token`, `token_type`, `expires_in` (seconds), `session_id`, `installation_id` and `onboarding_required`. The latter stays true until the profile has a username and display name. Store the access token in memory. The refresh token travels only in a cookie.
+HTTP 200 returns `access_token`, `token_type`, `expires_in` (seconds), `session_id`, `installation_id` and `onboarding_required`. The latter stays true until the profile has a username and display name. Complete [onboarding](profiles.md) with PATCH `/api/v1/users/me`. [Device management](devices.md) is available even before onboarding. Store the access token in memory. The refresh token travels only in a cookie.
 
 Invalid input returns 422 without echoing the body. Wrong, expired or superseded codes return 401. A limit returns 429 with Retry-After in seconds. Disabled verification and Redis failures return 503.
 
@@ -62,7 +62,7 @@ Refresh cookies are host-only, HttpOnly and SameSite=Strict. Development uses `r
 | POST `/sessions/revoke-others` | Bearer. Keeps the current session. |
 | POST `/auth/logout-all` | Bearer and browser headers. Revokes every session for this account and clears the browser cookie. |
 
-Revocation operations return 204. After a current-session revocation, discard in-memory credentials. Separate devices remain signed in unless targeted. Login with an existing installation replaces its previous session. A revoked device remains immutable and receives a replacement row with a new installation ID upon the next successful login. An installation ID alone grants no access.
+Revocation operations return 204. Logout, session termination and device revocation depend on PostgreSQL and remain available during Redis outages. After a current-session revocation, discard in-memory credentials. Separate devices remain signed in unless targeted. Login with an existing installation replaces its previous session. A revoked device remains immutable and receives a replacement row with a new installation ID upon the next successful login. An installation ID alone grants no access.
 
 ### Rotation and revocation timing
 

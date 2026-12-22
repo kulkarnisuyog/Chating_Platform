@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID, uuid4
@@ -17,6 +19,15 @@ from app.modules.auth.tokens import (
 
 def utcnow():
     return datetime.now(timezone.utc)
+
+
+@dataclass
+class Account:
+    user: User
+    identity: Identity
+    repo: Repository
+    rows: list[tuple[Session, Device]]
+    active: list[tuple[Session, Device]]
 
 
 class SessionService:
@@ -106,8 +117,9 @@ class SessionService:
                 token = await repo.token(hashed)
                 await repo.revoke([token.session_id], "logout", utcnow())
 
-    async def manage(self, access: str, action: Literal["list", "all", "others", "one"],
-                     target: UUID | None = None) -> list[SessionInfo]:
+    @asynccontextmanager
+    async def authorized(self, access: str):
+        """Check current database state and serialize mutations with login/refresh."""
         identity = read_access(self.settings, access)
         async with self.factory.begin() as db:
             repo = Repository(db)
@@ -120,6 +132,13 @@ class SessionService:
             current = identity.session_id
             if not any(s.id == current and d.id == identity.device_id for s, d in active):
                 raise unauthorized()
+            yield Account(user, identity, repo, rows, active)
+
+    async def manage(self, access: str, action: Literal["list", "all", "others", "one"],
+                     target: UUID | None = None) -> list[SessionInfo]:
+        async with self.authorized(access) as account:
+            active = account.active
+            current = account.identity.session_id
             if action == "list":
                 return [SessionInfo(
                     id=s.id, device_id=d.id, device_name=d.device_name, platform=d.platform,
@@ -131,6 +150,6 @@ class SessionService:
                     raise HTTPException(404, "Session not found")
                 ids = [target]
             else:
-                ids = [s.id for s, _ in rows if action == "all" or s.id != current]
-            await repo.revoke(ids, "user_revoked", now)
+                ids = [s.id for s, _ in account.rows if action == "all" or s.id != current]
+            await account.repo.revoke(ids, "user_revoked", utcnow())
             return []

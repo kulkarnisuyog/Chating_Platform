@@ -1,0 +1,13 @@
+# Managing devices
+
+Use an [access token](authentication.md) even before onboarding. Only the caller's unrevoked devices are accessible. An unknown, revoked or other account's device returns 404.
+
+| Route under `/api/v1/devices` | Behavior |
+| --- | --- |
+| GET collection | Lists id, device_name, platform, created_at, last_seen_at, current and has_active_session. Last activity reflects sign-in and refresh. Signed-out devices stay registered. |
+| PATCH `/{device_id}` | Send device_name with 1–100 characters of [visible text](profiles.md). Returns the updated device. |
+| DELETE `/{device_id}` | Returns 204 after permanently revoking the device and its sessions and refresh tokens in one PostgreSQL transaction. |
+
+Revoking the current device is allowed. Discard its local credentials. The bearer endpoint invalidates the refresh cookie server-side. On the next login, persist the new installation ID returned by the server. A revoked record can never become active again.
+
+Session termination and logout leave a device registered. They and device revocation work without Redis. Revocation applies at the next authorization check after commit. A concurrent refresh cannot leave a valid session on a revoked device.

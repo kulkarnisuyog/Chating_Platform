@@ -46,7 +46,7 @@ class Repository:
                 Device.user_id == user_id, Session.revoked_at.is_(None)
             ).order_by(Session.last_used_at.desc(), Session.id)
         )
-        return rows.all()
+        return [(session, device) for session, device in rows]
 
     async def revoke(self, ids: list[UUID], reason: str, now: datetime):
         if not ids:

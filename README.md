@@ -1,10 +1,10 @@
-# Relay · Phase 2.3
+# Relay · Phase 2.4
 
-Nginx serves the status page, health checks and web authentication API on one origin. A successful OTP verification starts a session. See the [identity schema](docs/database.md) and [authentication contract](docs/authentication.md). Login and profile screens are still pending.
+Nginx serves the status page, health checks and web authentication API on one origin. A successful OTP verification starts a session. See the [identity schema](docs/database.md), [authentication contract](docs/authentication.md), [profiles and search](docs/profiles.md) and [devices](docs/devices.md). Login and profile screens are still pending.
 
 ## Upgrading a Phase 1 development checkout
 
-For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migrations through 0003. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
+For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migrations through 0004. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
 
 When the sidecar exists, setup and verification load it first, then `.env`. For manual Compose commands in such checkouts, use `docker compose --env-file .env.development --env-file .env` in place of `docker compose` below.
 

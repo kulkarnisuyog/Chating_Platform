@@ -12,11 +12,14 @@ from redis.backoff import NoBackoff
 
 from app.core.config import Settings
 from app.core.logging import configure, log
+from app.core.rate_limit import AccountLimits
 from app.db.session import make_engine, session_factory
 from app.health import router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import OtpService
 from app.modules.auth.sessions import SessionService
+from app.modules.devices.router import router as devices_router
+from app.modules.users.router import router as users_router
 
 
 @asynccontextmanager
@@ -32,6 +35,7 @@ async def lifespan(app):
         cache = Redis(host=settings.redis_host, socket_connect_timeout=1,
                       socket_timeout=1, retry=Retry(NoBackoff(), 0))
         app.state.redis = cache
+        app.state.limits = AccountLimits(settings, cache)
         app.state.otp = OtpService(settings, cache)
         app.state.auth = SessionService(settings, app.state.sessions, app.state.otp)
         yield
@@ -51,6 +55,8 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(devices_router)
+app.include_router(users_router)
 
 
 @app.exception_handler(RequestValidationError)
