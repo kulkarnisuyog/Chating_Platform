@@ -1,4 +1,5 @@
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,6 +13,7 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     redis_host: str = "localhost"
     app_env: Literal["development", "production"]
+    web_origin: str = "http://127.0.0.1:3000"
     otp_provider: Literal["mock", "disabled"] = "disabled"
     jwt_signing_secret: SecretStr = Field(min_length=32)
     otp_secret: SecretStr = Field(min_length=32)
@@ -32,6 +34,11 @@ class Settings(BaseSettings):
     def validate_auth(self):
         if self.otp_provider == "mock" and self.app_env != "development":
             raise ValueError("Mock OTP requires explicit development mode")
+        origin = urlsplit(self.web_origin)
+        if (origin.scheme not in {"https", "http"} or not origin.hostname
+                or origin.username is not None or self.web_origin != f"{origin.scheme}://{origin.netloc}"
+                or (self.app_env == "production" and origin.scheme != "https")):
+            raise ValueError("WEB_ORIGIN must be an exact origin with HTTPS in production")
         if len({s.get_secret_value() for s in (
             self.postgres_password, self.jwt_signing_secret, self.otp_secret
         )}) != 3:

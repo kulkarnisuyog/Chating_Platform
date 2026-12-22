@@ -4,12 +4,12 @@ Alembic revision `0002` follows the unmodified `0001` baseline. PostgreSQL owns 
 
 | Table | Purpose and constraints |
 | --- | --- |
-| users | A unique normalized phone identifies the account at verification. A new account can await onboarding with both username and display name absent. Completing onboarding requires both fields. A unique lowercase username uses 5 to 32 ASCII letters, digits or underscores. The service will validate phone numbers before storage. |
+| users | A unique normalized phone identifies the account at verification. A new account can await onboarding with both username and display name absent. Completing onboarding requires both fields. A unique lowercase username uses 5 to 32 ASCII letters, digits or underscores. The service validates phone numbers before storage. |
 | devices | The unique pair of user and installation IDs also supports lookup by user. A trigger prevents changes to revoked rows. The unique pair stays reserved after revocation. A new installation ID and row are required. |
 | sessions | A foreign key links each session to its device. A partial unique index on device ID where revoked_at is null permits only one open session per device. Closed sessions remain available as history. |
-| refresh_tokens | Each token has a unique digest, a session reference, expiry and optional consumption, revocation and successor fields. The session links a rotation chain for future replay detection. |
+| refresh_tokens | Each token has a unique digest, a session reference, expiry and optional consumption, revocation and successor fields. The session links the rotation chain for replay detection. Migration `0003` adds a partial unique index on session ID for unused, unrevoked rows. It preserves existing records and volumes. A conflicting pre-existing chain will stop the migration for investigation. |
 
-Session expiry is evaluated at request time. The index deliberately includes expired rows until explicitly closed. The future login transaction must lock the device, check revocation, mark any prior open session revoked and flush that change before inserting the replacement. Indexes on expiry timestamps will support cleanup.
+Session expiry is evaluated at request time. The index deliberately includes expired rows until explicitly closed. The login transaction inserts the normalized phone on conflict do nothing, then locks the account row. This serializes sign-ups, device selection, refresh rotation and revocation for that user. It closes a previous open session before inserting its replacement. Indexes on expiry timestamps will support cleanup.
 
 ## Testing
 

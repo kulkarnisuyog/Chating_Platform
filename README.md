@@ -1,10 +1,10 @@
-# Relay · Phase 2.2
+# Relay · Phase 2.3
 
-Nginx serves the status page, health checks and development phone verification API on one origin. See the [identity schema](docs/database.md) and [OTP contract and limits](docs/authentication.md). Login screens, sessions and tokens are still pending.
+Nginx serves the status page, health checks and web authentication API on one origin. A successful OTP verification starts a session. See the [identity schema](docs/database.md) and [authentication contract](docs/authentication.md). Login and profile screens are still pending.
 
 ## Upgrading a Phase 1 development checkout
 
-For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migration 0002. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
+For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migrations through 0003. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
 
 When the sidecar exists, setup and verification load it first, then `.env`. For manual Compose commands in such checkouts, use `docker compose --env-file .env.development --env-file .env` in place of `docker compose` below.
 
@@ -41,6 +41,8 @@ Open [Relay](http://127.0.0.1:3000/) using the default port, or use the web port
 | Liveness and readiness | [Live](http://127.0.0.1:3000/health/live) · [Ready](http://127.0.0.1:3000/health/ready) |
 | Request an OTP | POST `http://127.0.0.1:3000/api/v1/auth/otp/request` |
 | Verify it once | POST `http://127.0.0.1:3000/api/v1/auth/otp/verify` |
+
+Use the exact origin printed by setup. If you change the public origin, set `WEB_ORIGIN` to the matching scheme, host and port without a trailing slash. Production requires HTTPS. In Swagger UI, enter `1` for the `X-Relay-CSRF` header when verifying an OTP, refreshing or logging out. Use **Authorize** with the returned access token for the session routes. The browser handles the HttpOnly cookie. Use only fictional numbers in development.
 
 The former direct API port 8000 is closed. Existing API_HOST_PORT entries have no effect. Docker Desktop can map all host traffic to one gateway address, so local browsers may share an IP quota. Follow the [production deployment check](docs/authentication.md#production-deployment-check) before exposing any service.
 

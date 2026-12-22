@@ -9,7 +9,7 @@ from redis.exceptions import RedisError
 from app.core.config import Settings
 from app.core.logging import log
 from app.modules.auth.providers.mock import MockOtpProvider
-from app.modules.auth.schemas import DevelopmentChallenge, OtpVerification, VerificationResult
+from app.modules.auth.schemas import DevelopmentChallenge, OtpVerification
 
 SCRIPT = Path(__file__).with_name("otp.lua").read_text(encoding="utf-8")
 
@@ -56,8 +56,7 @@ class OtpService:
         await self._transition("issue", phone, ip, challenge, code)
         return self.provider.deliver(challenge, code)
 
-    async def verify(self, data: OtpVerification, ip: str) -> VerificationResult:
+    async def verify(self, data: OtpVerification, ip: str) -> None:
         if not self.provider:
             raise HTTPException(503, "Verification disabled")
         await self._transition("verify", data.phone, ip, data.challenge_id, data.code)
-        return VerificationResult(verified=True)

@@ -25,6 +25,10 @@ class Session(Base):
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
+    __table_args__ = (
+        Index("uq_refresh_current", "session_id", unique=True,
+              postgresql_where=text("used_at IS NULL AND revoked_at IS NULL")),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     session_id: Mapped[UUID] = mapped_column(ForeignKey("sessions.id"), index=True)

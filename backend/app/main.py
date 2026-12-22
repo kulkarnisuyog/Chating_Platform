@@ -16,6 +16,7 @@ from app.db.session import make_engine, session_factory
 from app.health import router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import OtpService
+from app.modules.auth.sessions import SessionService
 
 
 @asynccontextmanager
@@ -32,6 +33,7 @@ async def lifespan(app):
                       socket_timeout=1, retry=Retry(NoBackoff(), 0))
         app.state.redis = cache
         app.state.otp = OtpService(settings, cache)
+        app.state.auth = SessionService(settings, app.state.sessions, app.state.otp)
         yield
     except Exception:
         log.exception("startup_failed")
@@ -69,7 +71,7 @@ async def access_log(request: Request, call_next):
         error = exc
         response = JSONResponse({"detail": "Internal error"}, status_code=500)
     response.headers["X-Request-ID"] = request_id
-    if request.scope['path'].startswith("/api/v1/auth/"):
+    if request.scope["path"].startswith("/api/v1/"):
         response.headers["Cache-Control"] = "no-store"
     method = request.method
     log.log(40 if error else 20, "request", exc_info=error, extra={

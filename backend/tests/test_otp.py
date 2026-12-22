@@ -17,13 +17,14 @@ ISSUE = "/api/v1/auth/otp/request"
 VERIFY = "/api/v1/auth/otp/verify"
 PHONE = "+12025550123"
 PEER = ("192.0.2.25", 12345)
+WEB = {"Origin": "http://127.0.0.1:3000", "X-Relay-CSRF": "1"}
 
 
 @pytest.fixture
 def client(monkeypatch):
     # Separate HMAC namespaces let every test use the same fictional numbers.
     monkeypatch.setenv("OTP_SECRET", uuid4().hex)
-    with TestClient(app, client=PEER) as http:
+    with TestClient(app, client=PEER, headers=WEB) as http:
         yield http
 
 
@@ -68,7 +69,7 @@ def test_invalid_phone_is_not_reflected(client, phone):
     assert response.json() == {"detail": "Invalid request"}
 
 
-def test_issue_verify_no_credentials(client):
+def test_issue_verify_credentials(client):
     response = issue(client, "+1 (202) 555-0123")
     assert response.status_code == 202
     assert response.headers["cache-control"] == "no-store"
@@ -79,8 +80,8 @@ def test_issue_verify_no_credentials(client):
     data = dict(phone=PHONE, code=challenge["development_otp"], challenge_id=challenge["challenge_id"])
     assert client.post(VERIFY, json=dict(data, code="1")).status_code == 422
     verified = client.post(VERIFY, json=data)
-    assert verified.json() == {"verified": True}
-    assert "set-cookie" not in verified.headers
+    assert verified.json()["access_token"]
+    assert "HttpOnly" in verified.headers["set-cookie"]
     assert verified.headers["cache-control"] == "no-store"
     assert client.post(VERIFY, json=data).status_code == 401
 
@@ -155,8 +156,9 @@ def test_redis_failure_fails_closed(client, monkeypatch):
 
 def test_no_mock_outside_development(monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("WEB_ORIGIN", "https://relay.test")
     monkeypatch.setenv("OTP_PROVIDER", "disabled")
-    with TestClient(app, client=PEER) as http:
+    with TestClient(app, client=PEER, headers=WEB) as http:
         response = issue(http)
         assert response.status_code == 503 and "development_otp" not in response.text
         with pytest.raises(ValueError):
@@ -166,7 +168,7 @@ def test_no_mock_outside_development(monkeypatch):
 def test_sensitive_values_excluded(monkeypatch, capsys):
     monkeypatch.setenv("OTP_SECRET", uuid4().hex)
     monkeypatch.setattr(MockOtpProvider, 'generate', lambda self: '074631')
-    with TestClient(app, client=PEER) as http:
+    with TestClient(app, client=PEER, headers=WEB) as http:
         data = payload(http)
         stored = http.portal.call(app.state.redis.hgetall, key("challenge"))
         assert set(stored) == {b"id", b"digest", b"attempts"}

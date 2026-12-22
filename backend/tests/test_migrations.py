@@ -52,7 +52,7 @@ async def exercise_constraints():
             user = User(phone_number="+15550000001", phone_verified_at=now)
             db.add(user)
             await db.flush()
-            await rejected(db, "UPDATE users SET display_name='Example'")
+            await rejected(db, "UPDATE users SET display_name='Example' WHERE id=:id", {"id": user.id})
             await rejected(db, "UPDATE users SET username='Bad!', display_name='Example'")
             user.display_name, user.username = "Example", "example"
             await db.flush()
@@ -93,6 +93,10 @@ async def exercise_constraints():
                 async with db.begin_nested():
                     db.add(RefreshToken(session_id=second.id, token_hash=b"x" * 32, expires_at=expires))
                     await db.flush()
+            with pytest.raises(IntegrityError):
+                async with db.begin_nested():
+                    db.add(RefreshToken(session_id=second.id, token_hash=b"y" * 32, expires_at=expires))
+                    await db.flush()
             second.revoked_at = original.revoked_at = now
             await db.flush()
             await rejected(db, "UPDATE devices SET revoked_at=NULL WHERE id=:id", {"id": original.id})
@@ -111,3 +115,40 @@ async def exercise_constraints():
 
 def test_database_constraints():
     asyncio.run(exercise_constraints())
+
+
+def test_0003_preserves_existing_session():
+    config = Config("alembic.ini")
+    session_id = uuid4()
+
+    async def check_data(seed):
+        engine = make_engine(Settings())
+        try:
+            async with session_factory(engine).begin() as db:
+                if seed:
+                    now = datetime.now(timezone.utc)
+                    user = User(phone_number="+12025550199", phone_verified_at=now)
+                    db.add(user)
+                    await db.flush()
+                    device = Device(user_id=user.id, installation_id=uuid4(),
+                                    device_name="Existing", platform="web")
+                    db.add(device)
+                    await db.flush()
+                    db.add(Session(id=session_id, device_id=device.id, expires_at=now + timedelta(days=1)))
+                    await db.flush()
+                    db.add(RefreshToken(session_id=session_id, token_hash=b"a" * 32,
+                                        expires_at=now + timedelta(hours=1)))
+                else:
+                    assert await db.get(Session, session_id) is not None
+                    assert await db.scalar(text(
+                        "SELECT count(*) FROM refresh_tokens WHERE session_id=:sid"
+                    ), {"sid": session_id}) == 1
+        finally:
+            await engine.dispose()
+
+    command.downgrade(config, "0002")
+    try:
+        asyncio.run(check_data(True))
+    finally:
+        command.upgrade(config, "head")
+    asyncio.run(check_data(False))

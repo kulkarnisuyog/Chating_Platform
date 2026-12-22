@@ -1,4 +1,5 @@
-from uuid import UUID
+from datetime import datetime
+from uuid import UUID, uuid4
 
 import phonenumbers
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -21,6 +22,7 @@ class OtpRequest(BaseModel):
 
 
 class OtpVerification(OtpRequest):
+    installation_id: UUID = Field(default_factory=uuid4)
     challenge_id: UUID
     code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
 
@@ -32,5 +34,21 @@ class DevelopmentChallenge(BaseModel):
     development_otp: str = Field(repr=False)
 
 
-class VerificationResult(BaseModel):
-    verified: bool
+class AccessResponse(BaseModel):
+    access_token: str = Field(repr=False)
+    token_type: str = "Bearer"
+    expires_in: int
+    session_id: UUID
+    installation_id: UUID
+    onboarding_required: bool
+
+
+class SessionInfo(BaseModel):
+    id: UUID
+    device_id: UUID
+    device_name: str
+    platform: str
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    current: bool

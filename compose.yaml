@@ -7,6 +7,7 @@ x-backend: &backend
     REDIS_HOST: redis
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     APP_ENV: ${APP_ENV:?Explicit APP_ENV required. See README for Phase 1 upgrades}
+    WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:${WEB_HOST_PORT:-3000}}
     OTP_PROVIDER: ${OTP_PROVIDER:-disabled}
     JWT_SIGNING_SECRET: ${JWT_SIGNING_SECRET:?Missing JWT_SIGNING_SECRET}
     OTP_SECRET: ${OTP_SECRET:?Missing OTP_SECRET}
