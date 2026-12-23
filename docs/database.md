@@ -18,3 +18,5 @@ The test scripts use a standalone Compose file with a random project name, inter
 ## Username assignment
 
 Revision `0004` adds a PostgreSQL trigger on insert and username updates. It rejects [reserved names](profiles.md) on assignment and prevents changing or clearing an assigned username even through SQL. Existing rows are preserved. The unique constraint decides concurrent claims across accounts. The account lock serializes changes from multiple sessions of the same user. Downgrading this revision removes the trigger and its function without changing data.
+
+Revision `0005` reserves `frape` and `frap_e` on new assignments. It leaves existing accounts unchanged.

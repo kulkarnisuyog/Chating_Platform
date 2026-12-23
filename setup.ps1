@@ -45,7 +45,7 @@ try {
     if ($LASTEXITCODE) { throw 'Could not list services' }
     $address = docker compose @options port nginx 8080
     if ($LASTEXITCODE) { throw 'Nginx port unavailable' }
-    Write-Output "Relay http://$address/  API docs http://$address/docs"
+    Write-Output "Frap-E http://$address/  API docs http://$address/docs"
 } finally {
     Pop-Location
 }

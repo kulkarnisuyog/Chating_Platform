@@ -11,7 +11,7 @@ Send a [bearer token](authentication.md) on every request. Missing or invalid au
 
 Search and public lookup require completed onboarding (403 otherwise). Phone numbers are private and cannot be searched.
 
-Usernames are lowercase after normalization and permanent. Use 5–32 ASCII letters, digits or underscores. Taken, reserved or changed usernames return 409. The [database guard](../backend/migrations/versions/0004_username_guard.py) ignores underscores and digits when checking staff names such as admin, support, relay and moderator, including selected prefixes and suffixes. This can block legitimate names and cannot catch every lookalike. Display names do not prove authority.
+Usernames are lowercase after normalization and permanent. Use 5–32 ASCII letters, digits or underscores. Taken, reserved or changed usernames return 409. The [database guard](../backend/migrations/versions/0004_username_guard.py) ignores underscores and digits when checking staff names such as admin, support, relay and moderator, including selected prefixes and suffixes. The Frap-E usernames `frape` and `frap_e` are also reserved. This can block legitimate names and cannot catch every lookalike. Display names do not prove authority.
 
 Display names allow up to 64 Unicode code points. Optional bios allow 160 and can be cleared with null or an empty string. These fields and device names require visible single-line text when set. Outer whitespace is trimmed. Control characters and bidirectional formatting controls are rejected. Joiners and non-joiners are preserved in visible text. Invalid fields or extra body properties return 422.
 

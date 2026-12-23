@@ -40,4 +40,4 @@ fi
 docker compose up -d --build --wait --wait-timeout 180
 docker compose ps
 address=$(docker compose port nginx 8080)
-echo "Relay http://$address/  API docs http://$address/docs"
+echo "Frap-E http://$address/  API docs http://$address/docs"

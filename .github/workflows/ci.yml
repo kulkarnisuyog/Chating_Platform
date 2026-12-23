@@ -1,4 +1,4 @@
-name: Relay
+name: Frap-E
 on: [push, pull_request]
 permissions:
   contents: read

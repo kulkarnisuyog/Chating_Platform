@@ -94,7 +94,7 @@ Use one exclusive [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/We
 
 ### When Web Locks are unavailable
 
-Check `window.isSecureContext` and `navigator.locks.request` before starting browser authentication. If either is unavailable, keep the status page accessible, disable automatic session restoration and cookie-changing authentication requests, and explain how to reopen Relay in a supported browser. Do not assume a single tab, use an unlocked retry or claim server logout succeeded.
+Check `window.isSecureContext` and `navigator.locks.request` before starting browser authentication. If either is unavailable, keep the status page accessible, disable automatic session restoration and cookie-changing authentication requests, and explain how to reopen Frap-E in a supported browser. Do not assume a single tab, use an unlocked retry or claim server logout succeeded.
 
 Plain HTTP on a LAN address such as `http://192.168.1.20` normally lacks a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts). Use trusted HTTPS for LAN access. For local development on the same machine, use the configured loopback origin. Keep `WEB_ORIGIN` aligned with the browser URL.
 

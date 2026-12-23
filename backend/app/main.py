@@ -52,7 +52,7 @@ async def lifespan(app):
             log.info("shutdown")
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(title="Frap-E API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(devices_router)

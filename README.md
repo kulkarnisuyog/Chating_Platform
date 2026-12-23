@@ -1,10 +1,10 @@
-# Relay · Phase 2.4
+# Frap-E · Phase 2.4
 
 Nginx serves the status page, health checks and web authentication API on one origin. A successful OTP verification starts a session. See the [identity schema](docs/database.md), [authentication contract](docs/authentication.md), [profiles and search](docs/profiles.md) and [devices](docs/devices.md). Login and profile screens are still pending.
 
 ## Upgrading a Phase 1 development checkout
 
-For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migrations through 0004. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
+For an existing local `.env`, run **`.\setup.ps1 -InitializeDevelopment`** or **`./setup.sh --initialize-development`** once. This explicitly selects development defaults for absent settings, writes missing settings and independent secrets to a Git-ignored `.env.development` sidecar, preserves `.env` and applies migrations through 0005. Existing empty or invalid entries must be corrected separately. Do not use this option for production.
 
 When the sidecar exists, setup and verification load it first, then `.env`. For manual Compose commands in such checkouts, use `docker compose --env-file .env.development --env-file .env` in place of `docker compose` below.
 
@@ -30,13 +30,13 @@ If Windows blocks local scripts, run the trusted checkout with a process-only po
 
 Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with an independent database password and two authentication secrets only when absent. It builds the images, applies migrations and waits for healthy services. The migration container should exit with code 0. Rerun setup after code changes. Existing settings and database volumes are preserved.
 
-Open [Relay](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Select **Check again** to refresh the status.
+Open [Frap-E](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Select **Check again** to refresh the status.
 
 ### Local URLs through Nginx
 
 | Route | Default URL |
 | --- | --- |
-| Status page | [Relay](http://127.0.0.1:3000/) |
+| Status page | [Frap-E](http://127.0.0.1:3000/) |
 | Interactive API | [Swagger UI](http://127.0.0.1:3000/docs) |
 | Liveness and readiness | [Live](http://127.0.0.1:3000/health/live) · [Ready](http://127.0.0.1:3000/health/ready) |
 | Request an OTP | POST `http://127.0.0.1:3000/api/v1/auth/otp/request` |

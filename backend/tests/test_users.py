@@ -66,6 +66,7 @@ def test_preserve_join_controls(api, account):
 
 
 @pytest.mark.parametrize("username", [
+    "frape", "frap_e", "FrapE", "FRAP_E",
     "AdMiN", "SUPPORT", "relay", "relay_support", "S_t_a_f_f42", "moderator",
     "official", "helpdesk", "security", "system", "admin123", "real_admin",
 ])

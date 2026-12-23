@@ -11,6 +11,7 @@ it("checks the same-origin rewrite and supports recovery", async () => {
     .mockResolvedValueOnce(Response.json({ status: "ready", postgres: true, redis: true }));
   vi.stubGlobal("fetch", fetcher);
   render(<Status />);
+  screen.getByText("Frap-E");
   screen.getByText("Checking services…");
   await screen.findByText("Service unavailable");
   screen.getByText("Unavailable");
