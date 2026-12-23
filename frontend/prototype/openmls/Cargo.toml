@@ -1,0 +1,10 @@
+[package]
+name = "frape-interop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+openmls = "=0.10.0"
+openmls_rust_crypto = "=0.7.0"
+openmls_basic_credential = "=0.7.0"

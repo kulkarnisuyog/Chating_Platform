@@ -6,3 +6,6 @@
 !prototype/*.ts
 !prototype/tsconfig.json
 !prototype/vectors.mjs
+!prototype/openmls/Cargo.toml
+!prototype/openmls/Cargo.lock
+!prototype/openmls/src/main.rs

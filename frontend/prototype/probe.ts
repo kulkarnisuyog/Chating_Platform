@@ -1,6 +1,7 @@
 import { temporaryClient } from "./adapter";
 import { Rejected, type TemporaryClient } from "./client";
 import { checkVectors } from "./vectors";
+import { startBrowserPeer } from "./interop";
 
 async function mustReject(operation: () => Promise<unknown>) {
   try {
@@ -68,6 +69,7 @@ async function exchange(scenario: string) {
 }
 
 Object.assign(window, {
+  startBrowserPeer,
   async runFrapEProbe(scenario: string) {
     return scenario === "vectors" ? checkVectors() : exchange(scenario);
   },

@@ -40,11 +40,11 @@ The [MLS working group fixtures](https://github.com/mlswg/mls-implementations/tr
 - Exercise a fresh join, Unicode message and reply. Reject a Welcome addressed to another member, delivery to a different active group, a truncated frame, modified ciphertext and a duplicate. Confirm valid delivery still works after rejection.
 - One isolated Docker run measured 12 ms in Chromium, 21 ms in Firefox and 32 ms in WebKit for key creation through reply and disposal. These single observations exclude loading, networking and storage. They are not performance targets.
 
-Coverage is partial. No live OpenMLS peer, full vector suite, cross-device transport, identity verification, crash recovery or independent security review was exercised. The two clients share one implementation. A successful exchange cannot establish production interoperability or justify an end-to-end encryption claim.
+Coverage in 3.2 was partial. Both clients shared one implementation. The subsequent [3.2b experiment](openmls-interop.md) adds an independent live peer. Full vector coverage, cross-device transport, identity verification, crash recovery and independent security review remain open. A successful exchange cannot justify a product encryption claim.
 
 ## 3.2a HTTPS acceptance criteria
 
-This is a future checkpoint. No developer TLS or application policy changes ship with 3.2.
+This is a future checkpoint after 3.2b. Start with the [three-browser trust proof](browser-hardening-plan.md). No developer TLS or application policy changes ship with either experiment.
 
 1. Automate local HTTPS or publish tested, copyable setup and removal instructions for Windows PowerShell 5.1 and 7, macOS and Linux. Preserve the Git and Docker workflow, existing environment files and volumes. Document any host trust prompts, paths by platform, port conflicts and browser-specific trust stores.
 2. Generate a per-developer local CA and a short-lived server certificate with the documented localhost DNS and loopback IP subject alternative names. Keep the CA private key outside the repository, images and containers. Mount only the server certificate and protected server key read-only into Nginx. Trust only the local public CA on the intended machine. Document expiry checks, renewal and removal of that specific trust entry.

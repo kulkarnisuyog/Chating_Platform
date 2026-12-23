@@ -4,9 +4,9 @@ import {
   encode, generateKeyPackage, getCiphersuiteImpl, joinGroup, mlsMessageDecoder,
   mlsMessageEncoder, processKeyPackage, processMessage, protocolVersions,
   unsafeTestingAuthenticationService, wireformats, zeroOutUint8Array,
-  CryptoError, CryptoVerificationError, ValidationError,
+  CryptoError, CryptoVerificationError, ValidationError, defaultProposalTypes,
 } from "ts-mls";
-import { type ClientFactory, Rejected } from "./client";
+import { type ClientFactory, type TemporaryClient, Rejected } from "./client";
 
 export const suite = () => getCiphersuiteImpl("MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519");
 
@@ -35,15 +35,19 @@ export const temporaryClient: ClientFactory = async identity => {
     result.consumed.forEach(zeroOutUint8Array);
   }
 
-  return {
+  const client: TemporaryClient = {
     keyPackage: encode(mlsMessageEncoder, {
       version: protocolVersions.mls10, wireformat: wireformats.mls_key_package, keyPackage: publicPackage,
     }),
     async invite(recipient) {
       if (disposed || state) throw new Error("Expected a fresh creator");
+      return (await client.add(recipient)).welcome;
+    },
+    async add(recipient) {
+      if (disposed) throw new Error("Disposed");
       const message = parse(recipient);
       if (message.wireformat !== wireformats.mls_key_package) throw new Rejected();
-      const initial = await createGroup({
+      const initial = state ?? await createGroup({
         context, groupId: crypto.getRandomValues(new Uint8Array(16)),
         keyPackage: publicPackage, privateKeyPackage: privatePackage,
       });
@@ -54,7 +58,33 @@ export const temporaryClient: ClientFactory = async identity => {
       if (!commit.welcome) throw new Error("Missing invitation");
       // Only one candidate exists in this local test. No distributed sequencing.
       advance(commit);
-      return encode(mlsMessageEncoder, commit.welcome);
+      return {
+        commit: encode(mlsMessageEncoder, commit.commit),
+        welcome: encode(mlsMessageEncoder, commit.welcome),
+      };
+    },
+    async remove(index) {
+      if (!state) throw new Error("No active group");
+      const change = await createCommit({
+        context, state,
+        extraProposals: [{proposalType: defaultProposalTypes.remove, remove: {removed: index}}],
+      });
+      advance(change);
+      return encode(mlsMessageEncoder, change.commit);
+    },
+    async apply(bytes) {
+      if (!state) throw new Error("No active group");
+      const message = parse(bytes);
+      if (message.wireformat !== wireformats.mls_private_message &&
+          message.wireformat !== wireformats.mls_public_message) throw new Rejected();
+      const change = await processMessage({
+        state, context, message,
+        callback: event => event.kind === "commit" ? "accept" : "reject",
+      });
+      if (change.kind !== "newState" || change.actionTaken !== "accept" ||
+          change.newState.groupContext.epoch !== state.groupContext.epoch + 1n)
+        throw new Error("Expected a single epoch change");
+      advance(change);
     },
     async join(invitation) {
       if (disposed || state) throw new Error("Expected a fresh recipient");
@@ -97,4 +127,5 @@ export const temporaryClient: ClientFactory = async identity => {
       Object.values(privatePackage).forEach(zeroOutUint8Array);
     },
   };
+  return client;
 };
