@@ -53,7 +53,7 @@ export default function Status() {
           <rect width="36" height="36" rx="11" fill="#4f46e5"/>
           <path d="M8 19h6l4-9 3 16 3-9h5" fill="none" stroke="white" strokeWidth="2.5" strokeLinejoin="round"/>
         </svg>
-        <strong className="text-2xl tracking-tight">Frap-E</strong>
+        <a href="/" className="text-2xl font-bold tracking-tight">Frap-E</a>
         <h1 className="ml-auto text-sm font-medium">System status</h1>
       </header>
       <section role="status" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">

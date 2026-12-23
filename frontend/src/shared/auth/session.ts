@@ -1,9 +1,9 @@
 import { get, set } from "idb-keyval";
-import { ApiError, online, result, send } from "../api/http";
+import { ApiError, type ApiRequest, online, result, send } from "../api/http";
 
 const KEY = "relay.auth.state";
 const INSTALLATION = "relay.installation";
-type Operation = "refresh" | "otp/verify" | "logout" | "logout-all";
+type Operation = "refresh" | "otp/verify" | "logout" | "logout-all" | "revoke-device";
 type State = {
   generation: string;
   mode: "active" | "out" | "required" | "unknown";
@@ -15,7 +15,7 @@ type Grant = {
   expires_in: number;
   session_id: string;
 };
-type Challenge = { challenge_id: string; development_otp?: string };
+type Challenge = { challenge_id: string; development_otp?: string; expires_in: number; resend_after: number };
 type Proof = { phone: string; challenge_id: string; code: string };
 const changed = () => new Error("Session changed. Start again.");
 const unsupported = "Use HTTPS or configured loopback with Web Locks and site storage enabled.";
@@ -99,7 +99,7 @@ export class BrowserSession {
     window.addEventListener("pageshow", this.resume);
     window.addEventListener("online", this.resume);
     document.addEventListener("visibilitychange", this.resume);
-    this.resume();
+    this.ready = this.restore().catch(this.disable);
   }
 
   stop() {
@@ -112,6 +112,8 @@ export class BrowserSession {
   }
 
   get supported() { return this.enabled && !this.stopped; }
+  ready: Promise<void> = Promise.resolve();
+  get signedIn() { return !!this.token; }
 
   private onStorage = (event: StorageEvent) => {
     if (event.key === KEY || event.key === null) void this.reconcile().catch(this.disable);
@@ -132,7 +134,7 @@ export class BrowserSession {
     if (!navigator.onLine) return this.show("Offline. Reconnect to continue.");
     if (state.pending || ((state.mode === "active" || state.mode === "unknown") &&
         (!this.token || this.token.until <= Date.now()))) {
-      void this.refresh().catch(error => this.show(error.message));
+      await this.refresh().catch(error => this.show(error.message));
     } else if (this.token) this.show("Signed in");
   };
 
@@ -156,6 +158,12 @@ export class BrowserSession {
     return this.change(all ? "logout-all" : "logout", generation);
   }
 
+  async revokeCurrentDevice(id: string) {
+    const generation = this.generation;
+    await this.access();
+    return this.change("revoke-device", generation, undefined, id);
+  }
+
   refresh() {
     if (!this.flight) {
       this.flight = this.change("refresh", this.generation).finally(() => { this.flight = undefined; });
@@ -163,7 +171,7 @@ export class BrowserSession {
     return this.flight;
   }
 
-  private async change(op: Operation, generation: string, proof?: Proof) {
+  private async change(op: Operation, generation: string, proof?: Proof, deviceId?: string) {
     if (!this.supported) throw new Error(unsupported);
     online();
     await exclusive(async () => {
@@ -177,7 +185,7 @@ export class BrowserSession {
         if (!proof) throw new Error("Previous request interrupted. Sign in again.");
       }
       if (!proof && (state.mode === "out" || state.mode === "required")) throw changed();
-      if (op === "logout-all" && !this.token) throw changed();
+      if ((op === "logout-all" || op === "revoke-device") && !this.token) throw changed();
       const body = proof ? JSON.stringify({
         ...proof, installation_id: localStorage.getItem(INSTALLATION) ?? undefined,
       }) : undefined;
@@ -193,7 +201,9 @@ export class BrowserSession {
       const timer = setTimeout(() => controller.abort(), 10_000);
       let settled = false;
       try {
-        const response = await send("/auth/" + op, {
+        const response = op === "revoke-device" ?
+          await send("/devices/" + deviceId, { method: "DELETE", signal: controller.signal }, this.token?.value) :
+          await send("/auth/" + op, {
           method: "POST", headers: { "X-Relay-CSRF": "1" }, body, signal: controller.signal,
         }, op === "logout-all" ? this.token?.value : undefined);
         const status = response.status;
@@ -211,7 +221,7 @@ export class BrowserSession {
           }
           throw new Error();
         }
-        if (op === "logout" || op === "logout-all") {
+        if (op === "logout" || op === "logout-all" || op === "revoke-device") {
           if (status !== 204) throw new Error();
           await write(reset("out"));
           await this.reconcile();
@@ -234,7 +244,8 @@ export class BrowserSession {
         this.token = undefined;
         await write(reset("required"));
         await this.reconcile();
-        throw new Error(op.startsWith("logout") ? "Logout unconfirmed. Sign in again." :
+        throw new Error(op === "revoke-device" ? "Device revocation unconfirmed. Sign in again." :
+          op.startsWith("logout") ? "Logout unconfirmed. Sign in again." :
           "Response lost. Sign in again.");
       } finally {
         clearTimeout(timer);
@@ -250,7 +261,7 @@ export class BrowserSession {
     return this.token.value;
   }
 
-  async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async request<T>(path: string, init: ApiRequest = {}): Promise<T> {
     if (path.startsWith("/auth/")) throw new Error("Use the authentication coordinator.");
     const generation = this.generation;
     const token = await this.access();

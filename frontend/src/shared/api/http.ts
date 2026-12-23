@@ -12,13 +12,16 @@ export function online() {
 }
 
 // Fixed same-origin paths only. Never follow redirects with credentials.
-export function send(path: string, init: RequestInit, token?: string) {
+export type ApiRequest = RequestInit & { query?: Record<string, string> };
+
+export function send(path: string, { query, ...init }: ApiRequest, token?: string) {
   online();
   if (!/^\/[a-z0-9_/-]+$/.test(path)) throw new Error("Invalid API path.");
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", "Bearer " + token);
   if (init.body) headers.set("Content-Type", "application/json");
-  return fetch("/api/v1" + path, {
+  const suffix = query ? "?" + new URLSearchParams(query) : "";
+  return fetch("/api/v1" + path + suffix, {
     ...init, headers, cache: "no-store", redirect: "error",
     credentials: path.startsWith("/auth/") ? "same-origin" : "omit",
   });

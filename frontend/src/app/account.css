@@ -1,0 +1,100 @@
+.frap {
+  --ink: #171934;
+  --sub: #60647d;
+  --brand: #5143d6;
+  --line: #e1e3ef;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 14% 35%, #eeeefd, transparent 52%), #f7f8fd;
+  color: var(--ink);
+  font: 16px/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.frap :is(button, a) { font-weight: 600; cursor: pointer; color: var(--brand); }
+.frap a:hover, .frap .textBtn:hover { text-decoration: underline; }
+.frap :focus-visible { outline: 3px solid #7979fa; outline-offset: 4px; }
+.frap button:disabled, .frap fieldset:disabled { opacity: .6; cursor: default; }
+.frap svg { flex: none; }
+.frap h1, .frap h2, .frap .brand { color: var(--ink); font-weight: 750; letter-spacing: -.045em; line-height: 1.15; }
+.frap h1 { font-size: clamp(2rem, 4vw, 2.65rem); margin: 10px 0 26px; }
+.frap h2 { font-size: 1.55rem; }
+.frap h3 { font-size: .88rem; font-weight: 650; margin-bottom: 6px; color: var(--sub); }
+.frap p { color: var(--sub); }
+.frap .intro { margin: -12px 0 28px; }
+.frap .eyebrow { color: var(--brand); font-size: .75rem; text-transform: uppercase; font-weight: 750; letter-spacing: .13em; }
+.frap .brand, .frap .barInner, .frap nav, .frap .row, .frap .actions, .frap .person, .frap .identity,
+.frap nav a, .frap :is(.textBtn,.primary,.secondary,.danger) { display: flex; align-items: center; gap: 10px; }
+.frap .bar { border-bottom: 1px solid var(--line); background: white; }
+.frap .barInner { margin: auto; max-width: 1200px; padding: 18px 5%; justify-content: space-between; }
+.frap .brand { font-size: 1.45rem; white-space: nowrap; }
+.frap nav { gap: 3px; }
+.frap nav a, .frap .textBtn { padding: 9px 11px; font-size: .9rem; color: #555975; border-radius: 10px; gap: 7px; }
+.frap nav a[aria-current], .frap nav a:hover { color: var(--brand); background: #eeedff; text-decoration: none; }
+.frap .setup,.frap .centered { display: grid; place-items: center; padding: 48px 24px; min-height: calc(100dvh - 76px); }
+.frap .centered { align-content: center; text-align: center; gap: 24px; }
+.frap .workspace { max-width: 760px; margin: auto; padding: 62px 24px 100px; }
+.frap .card,.frap .loginCard { background: white; border: 1px solid var(--line); border-radius: 24px; padding: clamp(22px,4vw,36px); box-shadow: 0 8px 30px #20206d08; min-width: 0; }
+.frap .loginCard { display: grid; grid-template-columns: .92fr 1.08fr; width: min(948px,100%); padding: 0; overflow: hidden;
+  box-shadow: 0 26px 72px -25px #32248433; }
+.frap .art { display: flex; flex-direction: column; justify-content: space-between; background: radial-gradient(ellipse at 70% 10%,#8276fa,transparent 67%), linear-gradient(160deg,#6859ec,#382fb1); padding: 20px 0 44px; }
+.frap .delivery { width: 100%; max-height: 350px; }
+.frap .art div { padding: 0 12%; }
+.frap .art h2 { font-size: clamp(1.8rem,3.3vw,2.4rem); color: white; }
+.frap .art p { color: #eeedff; margin-top: 14px; }
+.frap .loginBody { align-self: center; min-width: 0; padding: 54px clamp(26px,5vw,64px); }
+.frap .onboarding { width: min(540px,100%); padding: clamp(24px,5vw,48px); }
+.frap fieldset { display: grid; gap: 21px; min-width: 0; }
+.frap label { display: grid; font-size: .94rem; gap: 8px; font-weight: 650; }
+.frap input { display: block; min-width: 0; width: 100%; padding: 13px 15px; font-size: 1rem; border: 1px solid #c7cada; border-radius: 12px; font-weight: 400; color: var(--ink); background: #fafbff; }
+.frap input::placeholder { color: #757991; }
+.frap .inputIcon { position: relative; }
+.frap .inputIcon svg { position: absolute; top: 50%; transform: translateY(-50%); left: 15px; color: #707491; }
+.frap .inputIcon input { padding-left: 46px; }
+.frap small { font-weight: 400; font-size: .83rem; color: var(--sub); }
+.frap .otp { font-size: 1.45rem; font-variant-numeric: tabular-nums; letter-spacing: .3em; text-align: center; }
+.frap .row, .frap .actions, .frap .identity { flex-wrap: wrap; }
+.frap .row { justify-content: space-between; }
+.frap :is(.primary,.secondary,.danger) { justify-content: center; font-size: .92rem; border-radius: 12px; padding: 11px 17px; min-height: 44px; }
+.frap .primary { background: var(--brand); color: white; padding: 14px 24px; }
+.frap .primary:hover { background: #382dab; }
+.frap .secondary { border: 1px solid var(--line); color: #393761; }
+.frap .secondary:hover { background: #eeedff; }
+.frap .danger,.frap [role=alert] { color: #a62037; background: #fff0f1; }
+.frap .danger:hover { background: #ffdee3; }
+.frap [role=alert],.frap .mock,.frap .warning,.frap .notice { padding: 12px 14px; font-size: .92rem; border-radius: 10px; }
+.frap .mock { display: flex; justify-content: space-between; color: #43349f; background: #efeeff; }
+.frap output { font-weight: bold; letter-spacing: .12em; }
+.frap .warning, .frap .notice { color: #814419; background: #fff4dc; }
+.frap .notice { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; text-align: center; }
+.frap .workspace :is([role=alert],[role=status]):not(:empty) { margin: 18px 0; }
+.frap .identity { gap: 18px; border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 24px; }
+.frap .identity div { flex: 1; min-width: min(150px,100%); }
+.frap .identity h2 { font-size: 1.8rem; }
+.frap .avatar { display: grid; place-items: center; flex: none; height: 74px; width: 74px; font-size: 1.9rem; font-weight: bold; border-radius: 50%; background: #e6e3ff; color: #43349f; }
+.frap .private { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 22px; }
+.frap .pill { display: inline-block; border-radius: 20px; padding: 3px 10px; margin-left: 6px; font-size: .77rem; font-weight: 650; color: #166344; background: #dff7ec; }
+.frap .shortcuts { display: grid; grid-template-columns: repeat(2,1fr); gap: 16px; margin-top: 18px; }
+.frap .shortcuts a { justify-content: flex-start; padding: 22px; border-radius: 16px; }
+.frap .person { color: var(--ink); gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+.frap .person:hover { color: var(--brand); text-decoration: none; }
+.frap .person p { font-size: .88rem; font-weight: normal; }
+.frap .person .avatar { width: 46px; height: 46px; font-size: 1.15rem; }
+.frap .person svg,.frap .shortcuts svg:last-child { margin-left: auto; }
+.frap .access { display: grid; gap: 8px; }
+.frap .access h2 { font-size: 1.25rem; }
+.frap .access :is(.actions,form,button.danger) { margin-top: 10px; justify-self: start; }
+.frap .access .actions button { margin-top: 0; }
+@media (max-width: 790px) {
+  .frap .barInner { flex-wrap: wrap; padding: 13px 5%; }
+  .frap nav { order: 3; width: 100%; justify-content: space-between; }
+  .frap nav a { flex-direction: column; font-size: .78rem; gap: 3px; padding: 8px 4px; flex: 1; }
+  .frap .loginCard { max-width: 490px; grid-template-columns: 1fr; }
+  .frap .art { padding: 0; }
+  .frap .art div { display: none; }
+  .frap .delivery { height: 138px; }
+  .frap .loginBody { padding: 30px 24px; }
+  .frap .setup { padding: 20px 14px; }
+  .frap .workspace { padding: 34px 16px; }
+  .frap .shortcuts { grid-template-columns: 1fr; }
+  .frap .brand { font-size: 1.2rem; }
+  .frap .brand svg { width: 32px; height: 32px; }
+}

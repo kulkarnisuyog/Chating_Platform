@@ -1,5 +1,7 @@
 # Profiles and search
 
+Use `/onboarding` to claim a username, `/profile` to edit the display name and bio, and `/search` to find people. Search waits for a pause in typing and loads ten results at a time. Select a result to open `/users/{id}`. The browser only renders text returned by the public profile endpoint on that page.
+
 Send a [bearer token](authentication.md) on every request. Missing or invalid authorization returns 401. Responses use no-store. Render user content as plain text.
 
 | Route under `/api/v1/users` | Behavior |

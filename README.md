@@ -1,8 +1,8 @@
-# Frap-E · Checkpoint 2.5a
+# Frap-E · Checkpoint 2.5b
 
 Nginx serves the status page, health checks and web authentication API on one origin. See the [identity schema](docs/database.md), [authentication contract](docs/authentication.md), [profiles and search](docs/profiles.md) and [devices](docs/devices.md).
 
-The [browser session panel](http://127.0.0.1:3000/session) is a minimal checkpoint 2.5a test interface. Open `/session` on the exact setup origin. Use a fictional number such as `+12025550123`, request a development code and enter it. Open the same address in another tab to test restoration, access checks, refresh and logout. Full login, onboarding and account screens are still pending.
+Open Frap-E on the exact origin printed by setup. For local development, use a fictional international phone number such as `+12025550123` and enter the six-digit code shown by the development provider. No SMS is sent. New accounts must choose a permanent username and a display name. Returning accounts open their profile. Sign-in requires Web Locks, IndexedDB and local storage on loopback or trusted HTTPS.
 
 ## Upgrading a Phase 1 development checkout
 
@@ -32,13 +32,18 @@ If Windows blocks local scripts, run the trusted checkout with a process-only po
 
 Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with an independent database password and two authentication secrets only when absent. It builds the images, applies migrations and waits for healthy services. The migration container should exit with code 0. Rerun setup after code changes. Existing settings and database volumes are preserved.
 
-Open [Frap-E](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Select **Check again** to refresh the status.
+Open [Frap-E](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Open [System status](http://127.0.0.1:3000/status) to check service health without signing in.
 
 ### Local URLs through Nginx
 
 | Route | Default URL |
 | --- | --- |
-| Status page | [Frap-E](http://127.0.0.1:3000/) |
+| Account entry | [Frap-E](http://127.0.0.1:3000/) |
+| Sign-in and setup | `/login`, `/onboarding` |
+| Profiles and discovery | `/profile`, `/search`, `/users/{id}` |
+| Account security | `/settings/devices`, `/settings/sessions` |
+| System status | [Service health](http://127.0.0.1:3000/status) |
+| Session diagnostics | [Browser session panel](http://127.0.0.1:3000/session) |
 | Interactive API | [Swagger UI](http://127.0.0.1:3000/docs) |
 | Liveness and readiness | [Live](http://127.0.0.1:3000/health/live) · [Ready](http://127.0.0.1:3000/health/ready) |
 | Request an OTP | POST `http://127.0.0.1:3000/api/v1/auth/otp/request` |

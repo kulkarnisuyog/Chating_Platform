@@ -1,5 +1,7 @@
 # Managing devices
 
+Open `/settings/devices` to rename or permanently revoke a device. Open `/settings/sessions` to end one session, end the others or log out everywhere. The current session uses cookie logout to invalidate its refresh family and clear the cookie. Ending sessions on other devices uses their session IDs.
+
 Use an [access token](authentication.md) even before onboarding. Only the caller's unrevoked devices are accessible. An unknown, revoked or other account's device returns 404.
 
 | Route under `/api/v1/devices` | Behavior |

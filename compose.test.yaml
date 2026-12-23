@@ -43,6 +43,8 @@ services:
       OTP_PROVIDER: mock
       WEB_ORIGIN: http://127.0.0.1:8080
       OTP_IP_REQUESTS: 500
+      # Exercise actual resends and multiple browsers within a single isolated test.
+      OTP_RESEND_SECONDS: 2
       POSTGRES_HOST: test-db
       REDIS_HOST: test-cache
       POSTGRES_PASSWORD: ${RELAY_TEST_PASSWORD:?Run the test script}

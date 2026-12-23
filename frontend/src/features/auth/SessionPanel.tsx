@@ -38,7 +38,7 @@ export default function SessionPanel() {
   }
 
   return <main className="mx-auto max-w-md px-5 py-16">
-    <a href="/" className="text-sm font-semibold">Frap-E / System status</a>
+    <a href="/status" className="text-sm font-semibold">Frap-E / System status</a>
     <h1 className="mt-8 text-3xl font-bold">Browser session</h1>
     <p role="status" className="my-5">{message}</p>
     {session?.supported && <fieldset disabled={busy}

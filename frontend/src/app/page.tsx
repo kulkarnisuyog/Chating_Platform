@@ -1,5 +1,2 @@
-import Status from "../features/status/Status";
-
-export default function Page() {
-  return <Status />;
-}
+// AccountShell resolves the entry point after restoration.
+export default function Page() { return null; }
