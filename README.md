@@ -1,6 +1,8 @@
-# Frap-E · Phase 2.4
+# Frap-E · Checkpoint 2.5a
 
-Nginx serves the status page, health checks and web authentication API on one origin. A successful OTP verification starts a session. See the [identity schema](docs/database.md), [authentication contract](docs/authentication.md), [profiles and search](docs/profiles.md) and [devices](docs/devices.md). Login and profile screens are still pending.
+Nginx serves the status page, health checks and web authentication API on one origin. See the [identity schema](docs/database.md), [authentication contract](docs/authentication.md), [profiles and search](docs/profiles.md) and [devices](docs/devices.md).
+
+The [browser session panel](http://127.0.0.1:3000/session) is a minimal checkpoint 2.5a test interface. Open `/session` on the exact setup origin. Use a fictional number such as `+12025550123`, request a development code and enter it. Open the same address in another tab to test restoration, access checks, refresh and logout. Full login, onboarding and account screens are still pending.
 
 ## Upgrading a Phase 1 development checkout
 
@@ -52,7 +54,7 @@ The test scripts build an isolated stack with temporary PostgreSQL and Redis sto
 
 | Task | PowerShell | macOS and Linux |
 | --- | --- | --- |
-| Backend, database integration, frontend and TypeScript checks | `.\test.ps1` | `./test.sh` |
+| Backend, database integration, frontend, TypeScript and browser checks | `.\test.ps1` | `./test.sh` |
 | Simulate a Redis outage | `.\verify.ps1` | `./verify.sh` |
 | Stop services, keeping data | `docker compose stop` | `docker compose stop` |
 

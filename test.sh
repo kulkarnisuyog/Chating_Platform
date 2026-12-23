@@ -14,9 +14,11 @@ compose_test() {
     docker compose -p "$project" -f compose.test.yaml "$@"
 }
 
-compose_test build api web
+compose_test build api web browser-api browser-web gateway browsers
 trap 'compose_test down' EXIT
 trap 'exit 1' HUP INT TERM
 compose_test up -d --wait test-db test-cache
 compose_test run -T --rm --no-deps api
 compose_test run -T --rm --no-deps web sh -c 'npm test && npm run typecheck'
+compose_test up -d --wait browser-web
+compose_test run -T --rm --no-deps browsers

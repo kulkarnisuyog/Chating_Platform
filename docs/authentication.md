@@ -74,9 +74,11 @@ Protected HTTP requests check signed JWT claims and PostgreSQL user, device and 
 
 WebSockets are outside this checkpoint. Future connections must check the same database state at handshake, deny new protected actions after revocation and disconnect existing sockets on a revocation notification. Recheck on a timer (proposed maximum 30 seconds) and at token expiry to cover lost events. No socket disconnect guarantee is implemented yet.
 
-## Checkpoint 2.5 requirements for browser tabs
+## Checkpoint 2.5a browser sessions
 
-These are future browser requirements. The server's strict replay detection stays in effect, with no grace period.
+The [session panel](../frontend/src/features/auth/SessionPanel.tsx) exercises the [browser coordinator](../frontend/src/shared/auth/session.ts). It uses storage events for cross-tab notification. Local storage contains only the installation ID and coordination metadata (generation, mode and pending operation). No BroadcastChannel payloads are needed. The server's strict replay detection stays in effect, with no grace period.
+
+On opening the panel or returning to it, check the stored generation before restoring. Access tokens stay in memory. The client refreshes on demand shortly before expiry and only repeats a protected GET once after a 401. It never repeats a mutation automatically. Definitive sign-out and new login replace the generation, invalidating queued requests and stale results.
 
 ### One lock for all cookie changes
 
@@ -88,6 +90,10 @@ Use one exclusive [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/We
 
 ### Timeouts and interruptions
 
+- **Offline before dispatch.** Check `navigator.onLine` before queuing and again inside the lock. Keep credentials and shared state intact. Recheck on reconnect. A disconnect after dispatch can still mean a lost response.
+- **Confirmed refusal.** Only a 429 or 503 carrying `X-Auth-Outcome: unchanged` confirms that issuance or rotation did not begin. Preserve the session, display any Retry-After delay and allow explicit retry. OTP verification can refuse requests due to limits or Redis availability. Refresh does not use Redis or impose its own 429 limit. The API marks failures during pre-rotation database reads, never failures in grant creation, commit or delivery. An unmarked 503 from a proxy is ambiguous. An invalid refresh cookie returns 401 and requires sign-in.
+- **Timeouts.** The queue limit is 15 seconds. The request limit is 10 seconds including response body handling. An explicit successful OTP login replaces any unresolved marker with a new active generation.
+
 - **Waiting for the lock.** On timeout, cancel the queued acquisition and offer retry. No request was sent. Never steal the lock or bypass it.
 - **After dispatch.** Mark the operation pending in shared, non-secret state before sending it. If the response times out, abort and await settlement before releasing the lock. The server may already have committed. Clear in-memory credentials, mark sign-in required across tabs and cancel queued refreshes before releasing the lock. Never automatically retry the uncertain rotation. If logout was interrupted, report that server revocation is unconfirmed.
 - **Tab closed during a request.** If the next lock holder finds an unresolved pending marker, treat it as a lost response. Require explicit sign-in before refreshing again. Check this state on startup and resume so missed notifications cannot restart an old session.
@@ -98,7 +104,7 @@ Check `window.isSecureContext` and `navigator.locks.request` before starting bro
 
 Plain HTTP on a LAN address such as `http://192.168.1.20` normally lacks a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts). Use trusted HTTPS for LAN access. For local development on the same machine, use the configured loopback origin. Keep `WEB_ORIGIN` aligned with the browser URL.
 
-**Browser acceptance tests.** Cover simultaneous refreshes from two tabs, login and logout racing a queued refresh, both timeout cases, a tab closing mid-rotation, missing Web Locks and plain HTTP on a LAN address. Verify sequential cookie rotation without token broadcasts, no refresh after logout or an uncertain result, and continued family revocation on genuine replay.
+**Browser acceptance tests.** The regular test scripts run [Playwright](../frontend/e2e/session.spec.ts) in Chromium, Firefox and WebKit through Nginx. The browser shares the test gateway's network namespace for loopback access. Plain HTTP at the gateway hostname exercises insecure-context handling. PostgreSQL and Redis are temporary. The test-only WebKit network monitor allows offline simulation on a network without a default route. Test images include the browsers, so the first download may be large. Traces, screenshots and video are disabled to keep credentials out of artifacts.
 
 ## Future native clients
 

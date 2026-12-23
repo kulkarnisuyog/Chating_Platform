@@ -36,6 +36,51 @@ services:
       context: ./frontend
       target: test
     image: relay-web-tests
+  browser-api:
+    build: ./backend
+    environment:
+      APP_ENV: development
+      OTP_PROVIDER: mock
+      WEB_ORIGIN: http://127.0.0.1:8080
+      OTP_IP_REQUESTS: 500
+      POSTGRES_HOST: test-db
+      REDIS_HOST: test-cache
+      POSTGRES_PASSWORD: ${RELAY_TEST_PASSWORD:?Run the test script}
+    command: ["sh", "-ec", "export OTP_SECRET=$$(cat /proc/sys/kernel/random/uuid) JWT_SIGNING_SECRET=$$(cat /proc/sys/kernel/random/uuid); alembic upgrade head; exec python -m app.main"]
+    volumes: ["test-socket:/run/relay"]
+    healthcheck:
+      test: ["CMD", "python", "check_health.py", "socket"]
+      interval: 2s
+      retries: 20
+  gateway:
+    build: ./infrastructure/nginx
+    volumes: ["test-socket:/run/relay:ro"]
+    depends_on:
+      browser-api: {condition: service_healthy}
+  browser-web:
+    build: ./frontend
+    network_mode: service:gateway
+    environment:
+      HOSTNAME: 127.0.0.1
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/session').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 2s
+      retries: 20
+  browsers:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.browser
+    network_mode: service:gateway
+    # No default route on this isolated network. Let Playwright control WebKit offline mode.
+    environment:
+      GIO_USE_NETWORK_MONITOR: base
+    shm_size: 1gb
+volumes:
+  test-socket:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m
 networks:
   default:
     internal: true

@@ -1,10 +1,11 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.config import Settings
@@ -19,6 +20,20 @@ from app.modules.auth.tokens import (
 
 def utcnow():
     return datetime.now(timezone.utc)
+
+
+@contextmanager
+def before_cookie_change():
+    """Only wrap preconditions. Never mark errors from token writes or commit."""
+    marker = {"X-Auth-Outcome": "unchanged"}
+    try:
+        yield
+    except HTTPException as exc:
+        if exc.status_code in (429, 503):
+            exc.headers = {**(exc.headers or {}), **marker}
+        raise
+    except (OSError, DBAPIError, PoolTimeout):
+        raise HTTPException(503, "Authentication temporarily unavailable", headers=marker) from None
 
 
 @dataclass
@@ -39,7 +54,8 @@ class SessionService:
 
     async def login(self, data: OtpVerification, ip: str) -> Grant:
         # Redis consumes the proof first. A database failure requires a new OTP.
-        await self.otp.verify(data, ip)
+        with before_cookie_change():
+            await self.otp.verify(data, ip)
         return await self._start(data.phone, data.installation_id)
 
     async def _start(self, phone: str, installation_id: UUID) -> Grant:
@@ -94,13 +110,14 @@ class SessionService:
         hashed = digest(raw)
         async with self.factory.begin() as db:
             repo = Repository(db)
-            user = await repo.lock_token_owner(hashed)
-            if not user or not user.is_active:
-                raise unauthorized()
-            now = utcnow()
-            token = await repo.token(hashed)
-            session = await db.get(Session, token.session_id)
-            device = await db.get(Device, session.device_id)
+            with before_cookie_change():
+                user = await repo.lock_token_owner(hashed)
+                if not user or not user.is_active:
+                    raise unauthorized()
+                now = utcnow()
+                token = await repo.token(hashed)
+                session = await db.get(Session, token.session_id)
+                device = await db.get(Device, session.device_id)
             if token.used_at:
                 await repo.revoke([session.id], "refresh_reuse", now)
             elif (not token.revoked_at and token.expires_at > now
