@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="relay-probe-$$"
-export WEB_HOST_PORT=13001 POSTGRES_HOST_PORT=15434
+export WEB_HOST_PORT=13001 POSTGRES_HOST_PORT=15434 DOCS_HOST_PORT=18444
 stack() {
     docker compose -f compose.yaml -f compose.ingress.yaml "$@"
 }
@@ -22,7 +22,7 @@ for service in web api; do
     test "$bindings" = 0
 done
 first=$(stack run -d --rm --no-deps client python -c 'import time; time.sleep(90)')
-a=$(docker exec "$first" python tests/probe_client.py first)
-b=$(stack run --rm -T --no-deps client python tests/probe_client.py second)
+a=$(docker exec "$first" python -m tests.probe_client first)
+b=$(stack run --rm -T --no-deps client python -m tests.probe_client second)
 test -n "$a" && test -n "$b" && test "$a" != "$b" || exit 1
-echo "Separate source addresses and quotas verified through Nginx."
+echo "Verified separate addresses, quotas, Secure cookies, Origin rejection and refresh over HTTPS."

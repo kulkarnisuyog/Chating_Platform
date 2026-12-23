@@ -1,21 +1,37 @@
 """Exercise Nginx routes or the internal readiness socket."""
 
 import socket
+import ssl
 import sys
 from http.client import HTTPConnection
-from urllib.error import HTTPError
-from urllib.request import urlopen
+
+class Gateway(HTTPConnection):
+    """Use the Compose service address with the actual TLS name and Host."""
+
+    def __init__(self):
+        super().__init__("localhost", 8080, timeout=8)
+
+    def connect(self):
+        context = ssl.create_default_context(cafile="/run/frape-root.crt")
+        with socket.create_connection(("nginx", 8080), timeout=self.timeout) as raw:
+            self.sock = context.wrap_socket(raw, server_hostname=self.host)
 
 
-def check(url: str, expected: int) -> None:
+def check(path: str, expected: int) -> None:
+    conn = Gateway()
     try:
-        response = urlopen(url, timeout=8)
-    except HTTPError as error:
-        response = error  # 503 is an expected response while Redis is down.
-    with response:
-        print(f"{url} {response.status}", flush=True)
-        if response.status != expected or not response.headers.get("X-Request-ID", "").strip():
-            raise SystemExit(f"Expected HTTP {expected} and a request ID from {url}")
+        conn.request("GET", path)
+        with conn.getresponse() as response:
+            print(f"HTTPS {path} {response.status}", flush=True)
+            if response.status != expected:
+                raise SystemExit(f"Expected HTTP {expected} from {path}")
+            if path == "/":
+                if "text/html" not in response.headers.get("Content-Type", ""):
+                    raise SystemExit("Nginx web route failed")
+            elif not response.headers.get("X-Request-ID", "").strip():
+                raise SystemExit("Missing request ID")
+    finally:
+        conn.close()
 
 
 def check_socket():
@@ -33,8 +49,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "socket":
         check_socket()
     else:
-        with urlopen("http://nginx:8080/", timeout=8) as page:
-            if page.status != 200 or "text/html" not in page.headers["Content-Type"]:
-                raise SystemExit("Nginx web route failed")
-        check("http://nginx:8080/health/live", 200)
-        check("http://nginx:8080/health/ready", int(sys.argv[1]))
+        check("/", 200)
+        check("/health/live", 200)
+        check("/health/ready", int(sys.argv[1]))

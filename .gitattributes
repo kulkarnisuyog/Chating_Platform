@@ -4,3 +4,4 @@
 .env.example text eol=lf
 *.lock text eol=lf
 *.json text eol=lf
+infrastructure/tls/image text eol=lf

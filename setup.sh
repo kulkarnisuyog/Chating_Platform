@@ -37,7 +37,21 @@ fi
 if [ -f .env.development ]; then
     export COMPOSE_ENV_FILES=.env.development,.env
 fi
+settings=$(docker compose config --environment)
+port=$(printf '%s\n' "$settings" | sed -n 's/^WEB_HOST_PORT=//p')
+origin=$(printf '%s\n' "$settings" | sed -n 's/^WEB_ORIGIN=//p')
+if [ -n "$origin" ] && [ "$origin" != "https://localhost:${port:-3000}" ]; then
+    echo 'Remove the local WEB_ORIGIN override or use https://localhost:<WEB_HOST_PORT>.' >&2
+    exit 1
+fi
+case "${1:-}" in
+    --isolated) sh ./certificates.sh isolated ;;
+    *) sh ./certificates.sh setup ;;
+esac
+FRAPE_CHAIN_ID=$(cksum < "${FRAPE_TLS_DIR:-$HOME/.frape/tls}/server/chain.crt")
+export FRAPE_CHAIN_ID
 docker compose up -d --build --wait --wait-timeout 180
 docker compose ps
 address=$(docker compose port nginx 8080)
-echo "Frap-E http://$address/  API docs http://$address/docs"
+docs=$(docker compose port nginx 8443)
+echo "Frap-E https://localhost:${address##*:}/  API docs https://$docs/docs"

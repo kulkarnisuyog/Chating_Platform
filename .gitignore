@@ -10,3 +10,9 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 coverage/
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+issuer.enc

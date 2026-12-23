@@ -8,6 +8,10 @@ services:
       OTP_IP_REQUESTS: 10
     command: ["python", "-m", "tests.ingress_probe"]
   client:
+    environment:
+      WEB_ORIGIN: https://localhost:${WEB_HOST_PORT:-3000}
+    volumes:
+      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/root.crt:/run/frape-root.crt:ro"
     image: ${COMPOSE_PROJECT_NAME}-probe
-    command: ["python", "tests/probe_client.py"]
+    command: ["python", "-m", "tests.probe_client"]
     profiles: [probe]

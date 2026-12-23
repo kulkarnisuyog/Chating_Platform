@@ -10,12 +10,19 @@ jobs:
       COMPOSE_PROJECT_NAME: relay-ci
       POSTGRES_HOST_PORT: 15433
       WEB_HOST_PORT: 13000
+      DOCS_HOST_PORT: 18443
     steps:
       - run: docker compose version
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - run: ./setup.sh
+      - run: echo "FRAPE_TLS_DIR=$RUNNER_TEMP/frape-tls" >> "$GITHUB_ENV"
+      - name: Test temporary root deletion and renewal
+        run: |
+          docker run --rm --read-only --network none --memory 128m --memory-swap 128m --ulimit core=0 \
+            --user 1001:1001 --tmpfs /work:mode=0700,uid=1001,gid=1001 --tmpfs /out:mode=0700,uid=1001,gid=1001 \
+            -v "$PWD/infrastructure/tls:/tool:ro" --entrypoint sh "$(cat infrastructure/tls/image)" /tool/test/lifecycle.sh
+      - run: ./setup.sh --isolated
       - run: ./test.sh
       - run: ./verify.sh
       - run: sh infrastructure/verify-ingress.sh

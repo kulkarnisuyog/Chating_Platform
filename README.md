@@ -1,4 +1,4 @@
-# Frap-E · Checkpoint 2.5b
+# Frap-E · Local HTTPS
 
 Nginx serves the status page, health checks and web authentication API on one origin. See the [identity schema](docs/database.md), [authentication contract](docs/authentication.md), [profiles and search](docs/profiles.md) and [devices](docs/devices.md).
 
@@ -30,26 +30,28 @@ If Windows blocks local scripts, run the trusted checkout with a process-only po
 ./setup.sh
 ```
 
+On first use, choose a strong passphrase for the local issuing CA. Review the root fingerprint and trust scope. Type `TRUST` only if you approve, then confirm the OS prompt if shown. Declining stops setup before service changes. See [development HTTPS](docs/development-https.md) for trust stores, removal, renewal, Linux prerequisites and browser-specific checks. Never bypass a certificate warning.
+
 Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with an independent database password and two authentication secrets only when absent. It builds the images, applies migrations and waits for healthy services. The migration container should exit with code 0. Rerun setup after code changes. Existing settings and database volumes are preserved.
 
-Open [Frap-E](http://127.0.0.1:3000/) using the default port, or use the web port printed by setup. Open [System status](http://127.0.0.1:3000/status) to check service health without signing in.
+Open [Frap-E](https://localhost:3000/) using the default port, or use the web port printed by setup. Open [System status](https://localhost:3000/status) to check service health without signing in.
 
 ### Local URLs through Nginx
 
 | Route | Default URL |
 | --- | --- |
-| Account entry | [Frap-E](http://127.0.0.1:3000/) |
+| Account entry | [Frap-E](https://localhost:3000/) |
 | Sign-in and setup | `/login`, `/onboarding` |
 | Profiles and discovery | `/profile`, `/search`, `/users/{id}` |
 | Account security | `/settings/devices`, `/settings/sessions` |
-| System status | [Service health](http://127.0.0.1:3000/status) |
-| Session diagnostics | [Browser session panel](http://127.0.0.1:3000/session) |
-| Interactive API | [Swagger UI](http://127.0.0.1:3000/docs) |
-| Liveness and readiness | [Live](http://127.0.0.1:3000/health/live) · [Ready](http://127.0.0.1:3000/health/ready) |
-| Request an OTP | POST `http://127.0.0.1:3000/api/v1/auth/otp/request` |
-| Verify it once | POST `http://127.0.0.1:3000/api/v1/auth/otp/verify` |
+| System status | [Service health](https://localhost:3000/status) |
+| Session diagnostics | [Browser session panel](https://localhost:3000/session) |
+| Interactive API | [Swagger UI](https://127.0.0.1:8443/docs) |
+| Liveness and readiness | [Live](https://localhost:3000/health/live) · [Ready](https://localhost:3000/health/ready) |
+| Request an OTP | POST `https://localhost:3000/api/v1/auth/otp/request` |
+| Verify it once | POST `https://localhost:3000/api/v1/auth/otp/verify` |
 
-Use the exact origin printed by setup. If you change the public origin, set `WEB_ORIGIN` to the matching scheme, host and port without a trailing slash. Production requires HTTPS. In Swagger UI, enter `1` for the `X-Relay-CSRF` header when verifying an OTP, refreshing or logging out. Use **Authorize** with the returned access token for the session routes. The browser handles the HttpOnly cookie. Use only fictional numbers in development.
+Use the exact application origin printed by setup. Remove any old HTTP `WEB_ORIGIN` override or set it to the exact HTTPS localhost origin. Sign in again after moving from HTTP. Swagger runs on a separate host for development reference. Use the app for authenticated requests. Use only fictional numbers in development.
 
 The former direct API port 8000 is closed. Existing API_HOST_PORT entries have no effect. Docker Desktop can map all host traffic to one gateway address, so local browsers may share an IP quota. Follow the [production deployment check](docs/authentication.md#production-deployment-check) before exposing any service.
 
@@ -63,7 +65,7 @@ The test scripts build an isolated stack with temporary PostgreSQL and Redis sto
 | Simulate a Redis outage | `.\verify.ps1` | `./verify.sh` |
 | Stop services, keeping data | `docker compose stop` | `docker compose stop` |
 
-Verification runs HTTP checks from the API container. It checks the web page and request IDs and expects readiness through Nginx to go from 200 to 503 and back to 200 while liveness stays at 200. On a failed check it exits nonzero and attempts to restore Redis. If Docker was interrupted, rerun setup.
+Verification runs certificate-verified HTTPS checks from the API container. It checks the web page and request IDs and expects readiness through Nginx to go from 200 to 503 and back to 200 while liveness stays at 200. On a failed check it exits nonzero and attempts to restore Redis. If Docker was interrupted, rerun setup.
 
 ## Ports and separate checkouts
 
@@ -72,6 +74,7 @@ Edit these settings in `.env` and rerun setup. Ports bind to localhost. Redis st
 | Setting | Default |
 | --- | --- |
 | `WEB_HOST_PORT` | 3000 |
+| `DOCS_HOST_PORT` | 8443 |
 | `POSTGRES_HOST_PORT` | 5433 |
 
 For a second checkout, set a unique `COMPOSE_PROJECT_NAME` and unused ports **before** first setup to isolate the database and services. Keep these values for subsequent commands. For example, in PowerShell set the following in the same terminal.
@@ -79,10 +82,11 @@ For a second checkout, set a unique `COMPOSE_PROJECT_NAME` and unused ports **be
 ```powershell
 $env:COMPOSE_PROJECT_NAME = 'relay-alt'
 $env:WEB_HOST_PORT = '13000'
+$env:DOCS_HOST_PORT = '18443'
 $env:POSTGRES_HOST_PORT = '15433'
 ```
 
-In a POSIX shell use `export COMPOSE_PROJECT_NAME=relay-alt WEB_HOST_PORT=13000 POSTGRES_HOST_PORT=15433`. Shell variables override `.env`. To persist these choices, put the same settings in the generated `.env`. The default project name is `relay-foundation`.
+In a POSIX shell use `export COMPOSE_PROJECT_NAME=relay-alt WEB_HOST_PORT=13000 DOCS_HOST_PORT=18443 POSTGRES_HOST_PORT=15433`. Shell variables override `.env`. To persist these choices, put the same settings in the generated `.env`. The default project name is `relay-foundation`.
 
 ## Troubleshooting
 

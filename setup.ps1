@@ -1,4 +1,4 @@
-param([switch]$InitializeDevelopment)
+param([switch]$InitializeDevelopment, [switch]$Isolated)
 
 $ErrorActionPreference = 'Stop'
 
@@ -39,13 +39,28 @@ try {
     if (Test-Path -LiteralPath .env.development) {
         $options = @('--env-file', '.env.development', '--env-file', '.env')
     }
-    docker compose @options up -d --build --wait --wait-timeout 180
+    $config = docker compose @options config --format json | Out-String | ConvertFrom-Json
+    if ($LASTEXITCODE) { throw 'Invalid Compose configuration.' }
+    $port = $config.services.nginx.ports[0].published
+    $docs = $config.services.nginx.ports[1].published
+    if ($config.services.api.environment.WEB_ORIGIN -cne "https://localhost:$port") {
+        throw 'Remove the local WEB_ORIGIN override or use https://localhost:<WEB_HOST_PORT>.'
+    }
+    if ($Isolated) {
+        & "$PSScriptRoot/certificates.ps1" isolated
+    } else {
+        & "$PSScriptRoot/certificates.ps1" setup
+    }
+    $tls = if ($env:FRAPE_TLS_DIR) { $env:FRAPE_TLS_DIR } else { Join-Path $HOME '.frape/tls' }
+    $previousChain = $env:FRAPE_CHAIN_ID
+    try {
+        $env:FRAPE_CHAIN_ID = (Get-FileHash -LiteralPath (Join-Path $tls 'server/chain.crt')).Hash
+        docker compose @options up -d --build --wait --wait-timeout 180
+    } finally { $env:FRAPE_CHAIN_ID = $previousChain }
     if ($LASTEXITCODE) { throw 'Compose startup failed. See README troubleshooting.' }
     docker compose @options ps
     if ($LASTEXITCODE) { throw 'Could not list services' }
-    $address = docker compose @options port nginx 8080
-    if ($LASTEXITCODE) { throw 'Nginx port unavailable' }
-    Write-Output "Frap-E http://$address/  API docs http://$address/docs"
+    Write-Output "Frap-E https://localhost:$port/  API docs https://127.0.0.1:$docs/docs"
 } finally {
     Pop-Location
 }

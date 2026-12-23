@@ -7,12 +7,12 @@ Revision `0002` adds the four tables and `0003` enforces one outstanding refresh
 - Set `APP_ENV` explicitly to `development` or `production`. An absent, empty or unrecognized value prevents startup.
 - Only explicit development mode accepts `OTP_PROVIDER=mock`. The provider setting defaults to `disabled`. No SMS provider is implemented.
 - `JWT_SIGNING_SECRET` and `OTP_SECRET` each require at least 32 characters. Setup generates independent 32-byte random values encoded as hex. Both must differ from each other and from the database password. Keep them out of source control and logs.
-- `WEB_ORIGIN` defaults in Compose to the loopback HTTP origin for WEB_HOST_PORT. Set the exact public HTTPS origin in production. Cookies do not isolate ports. Do not run untrusted applications on the same host name. Keep production databases, Redis and secrets separate from development.
+- `WEB_ORIGIN` defaults in Compose to the HTTPS localhost origin for WEB_HOST_PORT. Set the exact public HTTPS origin in production. Cookies do not isolate ports. Do not run untrusted applications on the same host name. Keep production databases, Redis and secrets separate from development.
 - Access tokens last 10 minutes, refresh inactivity expires after 30 days and absolute session age is capped at 90 days by default. A rotation never extends the absolute deadline.
 
 ## Development verification
 
-Use the local [API documentation](http://127.0.0.1:3000/docs) with fictional phone numbers. No text messages are sent. Never expose the development provider publicly.
+Use the local [API documentation](https://127.0.0.1:8443/docs) with fictional phone numbers. No text messages are sent. Never expose the development provider publicly.
 
 1. POST `/api/v1/auth/otp/request` with a JSON body containing `phone`, for example `+12025550123`. Use international format with a leading plus. The server validates the number and normalizes it to E.164.
 2. HTTP 202 returns `challenge_id`, `expires_in`, `resend_after` and, only with the development mock, `development_otp`. Keep this six-digit string private. Responses are marked no-store.
@@ -51,7 +51,7 @@ Linux CI runs `sh infrastructure/verify-ingress.sh` on a separate project. It ch
 
 For verification, refresh, logout and logout-all the browser sends the exact configured Origin. The client must also supply `X-Relay-CSRF: 1`. Missing, duplicated or untrusted values fail with 403. The fixed custom header relies on same-origin browser enforcement and the absence of credentialed cross-origin CORS. Never allow arbitrary origins. See [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
-Refresh cookies are host-only, HttpOnly and SameSite=Strict. Development uses `relay_refresh` scoped to `/api/v1/auth`. Production uses `__Host-relay_refresh` with Secure and path `/`. API responses use no-store. Send access credentials as `Authorization: Bearer <access_token>`.
+Refresh cookies are host-only, HttpOnly and SameSite=Strict. The isolated loopback HTTP test stack uses `relay_refresh` scoped to `/api/v1/auth`. HTTPS development and production use `__Host-relay_refresh` with Secure and path `/`. API responses use no-store. Send access credentials as `Authorization: Bearer <access_token>`.
 
 | Endpoint under `/api/v1` | Authentication and effect |
 | --- | --- |

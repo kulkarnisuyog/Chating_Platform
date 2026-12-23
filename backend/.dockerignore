@@ -2,3 +2,9 @@
 **/__pycache__
 .pytest_cache
 .env*
+**/*.key
+**/*.pem
+**/*.crt
+**/*.pfx
+**/*.p12
+**/issuer.enc

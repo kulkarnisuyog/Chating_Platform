@@ -1,6 +1,6 @@
 # Foundation
 
-Nginx publishes the single HTTP entry point. It proxies the status page to Next.js on loopback in their shared network namespace. It forwards health, API and documentation requests to FastAPI on a private Unix socket. Only the API and Nginx mount the project socket volume. FastAPI has no TCP listener. The Nginx health check exercises both upstreams. See [ingress and OTP checks](authentication.md) for the trust boundary.
+Nginx publishes one HTTPS application origin and a separate loopback HTTPS documentation origin. It proxies the status page to Next.js on loopback in their shared network namespace. It forwards health, API and documentation requests to FastAPI on a private Unix socket. Only the API and Nginx mount the project socket volume. FastAPI has no TCP listener. The Nginx health check exercises both upstreams. See [ingress and OTP checks](authentication.md) for the trust boundary.
 
 FastAPI owns one SQLAlchemy async engine and Redis client per process. Each readiness probe opens its own database session for SELECT 1 and runs Redis PING concurrently. Each operation has a two-second budget. Compose uses readiness for startup and health reporting. The process-only liveness endpoint remains available during dependency outages. The page allows five seconds before treating the API as unreachable.
 

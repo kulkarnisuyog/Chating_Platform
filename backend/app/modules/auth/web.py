@@ -12,7 +12,7 @@ def require_origin(request: Request, x_relay_csrf: str | None = Header(None)):
 
 
 def cookie_options(request: Request):
-    secure = request.app.state.auth.settings.app_env == "production"
+    secure = request.app.state.auth.settings.web_origin.startswith("https://")
     return dict(key="__Host-relay_refresh" if secure else "relay_refresh",
                 path="/" if secure else "/api/v1/auth",
                 secure=secure, httponly=True, samesite="strict")

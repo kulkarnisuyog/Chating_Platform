@@ -39,6 +39,9 @@ finish() {
 # One recovery attempt on both the success and failure paths.
 trap finish EXIT
 trap 'exit 1' HUP INT TERM
+# Assert the effective permissions inside the running gateway.
+docker compose exec -T nginx sh -ec 'test "$(stat -c %a /run/frape-key/leaf.key)" = 600; nginx -t; curl -fsS --cacert /run/frape-root.crt https://127.0.0.1:8443/docs >/dev/null'
+docker compose exec -T -u nginx nginx sh -ec 'test ! -r /run/frape-key/leaf.key; test ! -r /root/frape-server/leaf.key'
 check_health 200
 docker compose stop redis
 check_health 503

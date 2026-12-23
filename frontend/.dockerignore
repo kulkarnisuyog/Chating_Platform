@@ -3,3 +3,9 @@ node_modules
 .env*
 *.tsbuildinfo
 prototype
+**/*.key
+**/*.pem
+**/*.crt
+**/*.pfx
+**/*.p12
+**/issuer.enc

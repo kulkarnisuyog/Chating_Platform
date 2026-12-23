@@ -9,8 +9,9 @@ Push-Location -LiteralPath $PSScriptRoot
 $previousPassword = $env:RELAY_TEST_PASSWORD
 try {
     $env:RELAY_TEST_PASSWORD = [guid]::NewGuid().ToString('N')
-    Invoke-RelayTestCompose build api web browser-api browser-web gateway browsers
+    Invoke-RelayTestCompose build api web browser-api browser-web gateway browsers tls-proof
     try {
+        Invoke-RelayTestCompose run -T --rm --no-deps tls-proof
         Invoke-RelayTestCompose up -d --wait test-db test-cache
         Invoke-RelayTestCompose run -T --rm --no-deps api
         Invoke-RelayTestCompose run -T --rm --no-deps web sh -c 'npm test && npm run typecheck'

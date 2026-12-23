@@ -56,7 +56,10 @@ services:
       retries: 20
   gateway:
     build: ./infrastructure/nginx
-    volumes: ["test-socket:/run/relay:ro"]
+    volumes:
+      - test-socket:/run/relay:ro
+      - ./infrastructure/nginx/test-listen.conf:/etc/nginx/listen.conf:ro
+      - ./infrastructure/nginx/test-empty.conf:/etc/nginx/docs.conf:ro
     depends_on:
       browser-api: {condition: service_healthy}
   browser-web:
@@ -68,6 +71,19 @@ services:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/session').then(r => process.exit(r.ok ? 0 : 1))"]
       interval: 2s
       retries: 20
+  tls-proof:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.browser
+    network_mode: none
+    mem_limit: 2g
+    memswap_limit: 2g
+    shm_size: 1gb
+    ulimits:
+      core: 0
+    tmpfs: ["/work:mode=0700,noexec,nosuid,nodev"]
+    volumes: ["./infrastructure/tls:/tool:ro"]
+    command: ["sh", "/tool/test/proof.sh"]
   browsers:
     build:
       context: ./frontend

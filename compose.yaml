@@ -7,7 +7,7 @@ x-backend: &backend
     REDIS_HOST: redis
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     APP_ENV: ${APP_ENV:?Explicit APP_ENV required. See README for Phase 1 upgrades}
-    WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:${WEB_HOST_PORT:-3000}}
+    WEB_ORIGIN: ${WEB_ORIGIN:-https://localhost:${WEB_HOST_PORT:-3000}}
     OTP_PROVIDER: ${OTP_PROVIDER:-disabled}
     JWT_SIGNING_SECRET: ${JWT_SIGNING_SECRET:?Missing JWT_SIGNING_SECRET}
     OTP_SECRET: ${OTP_SECRET:?Missing OTP_SECRET}
@@ -57,7 +57,9 @@ services:
       db: {condition: service_healthy}
   api:
     <<: *backend
-    volumes: ["api_socket:/run/relay"]
+    volumes:
+      - api_socket:/run/relay
+      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/root.crt:/run/frape-root.crt:ro"
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -68,12 +70,21 @@ services:
       retries: 10
   nginx:
     build: ./infrastructure/nginx
-    ports: ["127.0.0.1:${WEB_HOST_PORT:-3000}:8080"]
-    volumes: ["api_socket:/run/relay:ro"]
+    labels:
+      # A renewed public chain must recreate the master before health checks.
+      frape.local.chain: ${FRAPE_CHAIN_ID:-manual}
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3000}:8080"
+      - "127.0.0.1:${DOCS_HOST_PORT:-8443}:8443"
+    volumes:
+      - api_socket:/run/relay:ro
+      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/server:/root/frape-server:ro"
+      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/root.crt:/run/frape-root.crt:ro"
+    tmpfs: ["/run/frape-key:mode=0700,noexec,nosuid,nodev"]
     depends_on:
       api: {condition: service_healthy}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/health/ready && wget -qO /dev/null http://127.0.0.1:8080/"]
+      test: ["CMD-SHELL", "curl -fsS --cacert /run/frape-root.crt https://localhost:8080/health/ready https://localhost:8080/ >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 15
