@@ -1,0 +1,8 @@
+**
+!package*.json
+!e2e/**
+!playwright.config.ts
+!prototype/package*.json
+!prototype/*.ts
+!prototype/tsconfig.json
+!prototype/vectors.mjs
