@@ -24,8 +24,7 @@ export default function SessionPanel() {
         setPhone("");
       }
     });
-    client.start();
-    setSession(client);
+    void client.start().then(() => setSession(client));
     return () => client.stop();
   }, []);
 

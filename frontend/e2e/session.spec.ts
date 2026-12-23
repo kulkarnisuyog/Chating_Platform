@@ -9,10 +9,13 @@ const rotate = (page: Page) => click(page, "Refresh session");
 
 let sequence = 0;
 async function prepare(page: Page) {
-  const group = ["chromium", "firefox", "webkit"].indexOf(test.info().project.name);
-  const phone = "+1202555" + (6000 + group * 100 + sequence++);
+  // Workers restart after failures but Redis retains its phone cooldowns.
+  // workerIndex is unique across projects, repeats and replacement processes.
+  const phone = "+1202555" + (4000 + sequence++ * 250 + test.info().workerIndex);
+  const issued = page.waitForResponse(r => r.url().endsWith("/auth/otp/request"));
   await page.getByLabel("International phone number").fill(phone);
   await click(page, "Request code");
+  expect((await issued).status()).toBe(202);
   await page.getByLabel("Verification code").fill(await page.locator("output").innerText());
 }
 
@@ -181,10 +184,15 @@ test("closed tab leaves a marker, explicit login replaces it and restores safely
   await expect.poll(async () => (await state(b)).mode).toBe("required");
   expect(rotations).toBe(0);
   await prepare(b);
-  // Also exercise a marker abandoned between entering the OTP and submitting it.
-  await b.evaluate(k => localStorage.setItem(k, JSON.stringify({
-    ...JSON.parse(localStorage.getItem(k)!), pending: "refresh",
-  })), key);
+  // Abandon a real operation between entering the OTP and submitting it.
+  const c = await context.newPage();
+  await c.goto("/session");
+  await prepare(c);
+  await c.route("**/auth/otp/verify", () => {});
+  await click(c, "Sign in");
+  await expect.poll(async () => (await state(c)).pending).toBe("otp/verify");
+  await c.close();
+  await expect.poll(async () => (await state(b)).pending).toBe("otp/verify");
   await click(b, "Sign in");
   await signed(b);
   expect((await state(b)).pending).toBeUndefined();
@@ -250,9 +258,10 @@ test("dispatch timeout cancels waiting refreshes", async ({ page, context }) => 
   expect(count).toBe(1);
 });
 
-for (const condition of ["locks", "storage", "http"]) {
+for (const condition of ["locks", "storage", "indexedDB", "http"]) {
   test("unsupported context fails closed: " + condition, async ({ page }) => {
     if (condition === "locks") await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+    if (condition === "indexedDB") await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
     if (condition === "storage") await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error(); } }));
     let sent = 0;
     page.on("request", r => { if (r.url().includes("/api/v1/auth/")) sent++; });

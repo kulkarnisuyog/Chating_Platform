@@ -1,3 +1,4 @@
+import { get, set } from "idb-keyval";
 import { ApiError, online, result, send } from "../api/http";
 
 const KEY = "relay.auth.state";
@@ -19,16 +20,20 @@ type Proof = { phone: string; challenge_id: string; code: string };
 const changed = () => new Error("Session changed. Start again.");
 const unsupported = "Use HTTPS or configured loopback with Web Locks and site storage enabled.";
 
-function read(): State {
-  const value = localStorage.getItem(KEY);
-  if (!value) return { generation: "initial", mode: "unknown" };
-  const state = JSON.parse(value);
+// WebKit can grant the next Web Lock before another process sees a
+// localStorage update. Always consult the committed record, even on handoff.
+async function read(): Promise<State> {
+  const state = await get<State>(KEY) ?? JSON.parse(localStorage.getItem(KEY) ?? "null");
+  if (!state) return { generation: "initial", mode: "unknown" };
   if (typeof state.generation !== "string" || !["unknown", "active", "out", "required"].includes(state.mode))
     throw new Error(unsupported);
   return state;
 }
 
-function write(state: State) {
+async function write(state: State) {
+  // Await transaction completion before dispatch and before releasing the lock.
+  await set(KEY, state);
+  // Notify other tabs and preserve compatibility with pre-IndexedDB sessions.
   localStorage.setItem(KEY, JSON.stringify(state));
 }
 
@@ -65,8 +70,8 @@ export class BrowserSession {
     if (!this.stopped) this.notify(status, !!this.token);
   }
 
-  private reconcile() {
-    const state = read();
+  private async reconcile() {
+    const state = await read();
     if (this.generation !== state.generation) {
       this.generation = state.generation;
       this.token = undefined;
@@ -76,14 +81,15 @@ export class BrowserSession {
     return state;
   }
 
-  start() {
+  async start() {
     try {
       if (!window.isSecureContext || !navigator.locks?.request) throw new Error();
       const probe = crypto.randomUUID();
       localStorage.setItem(probe, "1");
       localStorage.removeItem(probe);
+      await this.reconcile();
+      if (this.stopped) return;
       this.enabled = true;
-      this.reconcile();
     } catch {
       this.enabled = false;
       this.show(unsupported);
@@ -108,12 +114,21 @@ export class BrowserSession {
   get supported() { return this.enabled && !this.stopped; }
 
   private onStorage = (event: StorageEvent) => {
-    if (event.key === KEY || event.key === null) this.reconcile();
+    if (event.key === KEY || event.key === null) void this.reconcile().catch(this.disable);
+  };
+
+  private disable = () => {
+    this.enabled = false;
+    this.token = undefined;
+    this.show(unsupported);
   };
 
   private resume = () => {
-    if (document.hidden) return;
-    const state = this.reconcile();
+    if (!document.hidden && this.supported) void this.restore().catch(this.disable);
+  };
+
+  private async restore() {
+    const state = await this.reconcile();
     if (!navigator.onLine) return this.show("Offline. Reconnect to continue.");
     if (state.pending || ((state.mode === "active" || state.mode === "unknown") &&
         (!this.token || this.token.until <= Date.now()))) {
@@ -123,11 +138,11 @@ export class BrowserSession {
 
   async challenge(phone: string) {
     if (!this.supported) throw new Error(unsupported);
-    const { generation } = this.reconcile();
+    const { generation } = await this.reconcile();
     const data = await result<Challenge>(await send("/auth/otp/request", {
       method: "POST", body: JSON.stringify({ phone }), signal: AbortSignal.timeout(10_000),
     }));
-    if (generation !== this.reconcile().generation) throw changed();
+    if (generation !== (await this.reconcile()).generation) throw changed();
     return { ...data, generation };
   }
 
@@ -153,12 +168,12 @@ export class BrowserSession {
     online();
     await exclusive(async () => {
       if (this.stopped) throw changed();
-      let state = this.reconcile();
+      let state = await this.reconcile();
       if (generation !== state.generation) throw changed();
       // Acquiring the lock proves a prior pending operation lost its owner.
       if (state.pending) {
-        write(reset("required"));
-        state = this.reconcile();
+        await write(reset("required"));
+        state = await this.reconcile();
         if (!proof) throw new Error("Previous request interrupted. Sign in again.");
       }
       if (!proof && (state.mode === "out" || state.mode === "required")) throw changed();
@@ -167,7 +182,13 @@ export class BrowserSession {
         ...proof, installation_id: localStorage.getItem(INSTALLATION) ?? undefined,
       }) : undefined;
       online();
-      write({ ...state, pending: op });
+      await write({ ...state, pending: op });
+      // The commit is asynchronous. An offline transition here is still pre-dispatch.
+      if (!navigator.onLine || this.stopped) {
+        await write(state);
+        online();
+        throw changed();
+      }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 10_000);
       let settled = false;
@@ -182,9 +203,9 @@ export class BrowserSession {
             response.headers.get("X-Auth-Outcome") === "unchanged") ||
             status === 403 || status === 422 || (status === 401 && !!proof);
           if (refused || status === 401) {
-            write(refused ? state : reset("out"));
+            await write(refused ? state : reset("out"));
             settled = true;
-            this.reconcile();
+            await this.reconcile();
             if (status === 401 && op === "refresh" && state.mode === "unknown") return;
             throw new ApiError(status, response.headers.get("Retry-After"));
           }
@@ -192,16 +213,16 @@ export class BrowserSession {
         }
         if (op === "logout" || op === "logout-all") {
           if (status !== 204) throw new Error();
-          write(reset("out"));
-          this.reconcile();
+          await write(reset("out"));
+          await this.reconcile();
         } else {
           const grant = await result<Grant>(response);
           if (!grant.access_token || !grant.installation_id || !grant.session_id ||
               !(grant.expires_in > 0) || (!proof && this.token && this.token.session !== grant.session_id))
             throw new Error();
           localStorage.setItem(INSTALLATION, grant.installation_id);
-          write(proof ? reset("active") : { ...state, mode: "active" });
-          this.reconcile();
+          await write(proof ? reset("active") : { ...state, mode: "active" });
+          await this.reconcile();
           this.token = { value: grant.access_token, session: grant.session_id,
             until: Date.now() + grant.expires_in * 1000 - 15_000 };
           this.show("Signed in");
@@ -211,8 +232,8 @@ export class BrowserSession {
         if (settled) throw error;
         // Fetch (including response body) has settled. Never retry an uncertain rotation.
         this.token = undefined;
-        write(reset("required"));
-        this.reconcile();
+        await write(reset("required"));
+        await this.reconcile();
         throw new Error(op.startsWith("logout") ? "Logout unconfirmed. Sign in again." :
           "Response lost. Sign in again.");
       } finally {
@@ -223,9 +244,9 @@ export class BrowserSession {
 
   private async access() {
     const generation = this.generation;
-    if (generation !== this.reconcile().generation) throw changed();
+    if (generation !== (await this.reconcile()).generation) throw changed();
     if (!this.token || this.token.until <= Date.now()) await this.refresh();
-    if (this.reconcile().generation !== generation || !this.token) throw changed();
+    if ((await this.reconcile()).generation !== generation || !this.token) throw changed();
     return this.token.value;
   }
 
@@ -234,15 +255,15 @@ export class BrowserSession {
     const generation = this.generation;
     const token = await this.access();
     let response = await send(path, init, token);
-    if (generation !== this.reconcile().generation) throw changed();
+    if (generation !== (await this.reconcile()).generation) throw changed();
     // Only repeat a read once. Never replay a mutation.
     if (response.status === 401 && (init.method ?? "GET") === "GET") {
       if (this.token?.value === token) await this.refresh();
-      if (generation !== this.reconcile().generation) throw changed();
+      if (generation !== (await this.reconcile()).generation) throw changed();
       response = await send(path, init, await this.access());
     }
     const data = await result<T>(response);
-    if (generation !== this.reconcile().generation) throw changed();
+    if (generation !== (await this.reconcile()).generation) throw changed();
     return data;
   }
 }

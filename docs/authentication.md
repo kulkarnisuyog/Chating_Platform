@@ -76,7 +76,7 @@ WebSockets are outside this checkpoint. Future connections must check the same d
 
 ## Checkpoint 2.5a browser sessions
 
-The [session panel](../frontend/src/features/auth/SessionPanel.tsx) exercises the [browser coordinator](../frontend/src/shared/auth/session.ts). It uses storage events for cross-tab notification. Local storage contains only the installation ID and coordination metadata (generation, mode and pending operation). No BroadcastChannel payloads are needed. The server's strict replay detection stays in effect, with no grace period.
+The [session panel](../frontend/src/features/auth/SessionPanel.tsx) exercises the [browser coordinator](../frontend/src/shared/auth/session.ts). IndexedDB stores the authoritative coordination metadata (generation, mode and pending operation). Local storage holds the installation ID and a copy of the metadata for storage events and migration from older clients. Neither store holds credentials. Reload all open tabs when upgrading to this version. No BroadcastChannel payloads are needed. The server's strict replay detection stays in effect, with no grace period.
 
 On opening the panel or returning to it, check the stored generation before restoring. Access tokens stay in memory. The client refreshes on demand shortly before expiry and only repeats a protected GET once after a 401. It never repeats a mutation automatically. Definitive sign-out and new login replace the generation, invalidating queued requests and stale results.
 
@@ -84,7 +84,9 @@ On opening the panel or returning to it, check the stored generation before rest
 
 Use one exclusive [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) named `relay-auth` across all tabs on the configured origin. Login (OTP verification), refresh, logout and logout-all must acquire this same lock before sending a request. Never hold it while waiting for the user to enter an OTP. Combine simultaneous refresh requests within one tab into a single pending operation.
 
-1. After acquiring the lock, check shared, non-secret session state again. Cancel queued work if logout, a different login or a requirement to sign in again invalidated it. Never replay a pending request under a different account.
+WebKit can grant a lock before the previous tab's final local storage write is visible in the new tab. A stale pending marker would then look like a lost response. Wait for the IndexedDB transaction to commit before dispatch and before releasing the lock. Never keep an IndexedDB transaction open across a network request.
+
+1. After acquiring the lock, read the committed IndexedDB state again. Cancel queued work if logout, a different login or a requirement to sign in again invalidated it. Never replay a pending request under a different account.
 2. Each waiting tab that still needs an access token sends its own refresh in turn. Start the request inside the lock so the browser attaches the latest HttpOnly cookie. For example, tab A rotates the cookie, then tab B uses A's replacement to obtain its own access token.
 3. Hold the lock until the response has arrived, the browser has processed any cookie change, and the tab has handled the response and updated shared state. Keep access tokens in that tab's memory. Never broadcast or persist tokens, cookies or response bodies. Cross-tab notifications may carry only non-secret state changes, such as logout or a changed login generation.
 
@@ -100,11 +102,11 @@ Use one exclusive [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/We
 
 ### When Web Locks are unavailable
 
-Check `window.isSecureContext` and `navigator.locks.request` before starting browser authentication. If either is unavailable, keep the status page accessible, disable automatic session restoration and cookie-changing authentication requests, and explain how to reopen Frap-E in a supported browser. Do not assume a single tab, use an unlocked retry or claim server logout succeeded.
+Check the secure context, Web Locks, local storage and IndexedDB before starting browser authentication. If any is unavailable, keep the status page accessible, disable automatic session restoration and cookie-changing authentication requests, and explain how to reopen Frap-E in a supported browser. Do not assume a single tab, use an unlocked retry or claim server logout succeeded.
 
 Plain HTTP on a LAN address such as `http://192.168.1.20` normally lacks a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts). Use trusted HTTPS for LAN access. For local development on the same machine, use the configured loopback origin. Keep `WEB_ORIGIN` aligned with the browser URL.
 
-**Browser acceptance tests.** The regular test scripts run [Playwright](../frontend/e2e/session.spec.ts) in Chromium, Firefox and WebKit through Nginx. The browser shares the test gateway's network namespace for loopback access. Plain HTTP at the gateway hostname exercises insecure-context handling. PostgreSQL and Redis are temporary. The test-only WebKit network monitor allows offline simulation on a network without a default route. Test images include the browsers, so the first download may be large. Traces, screenshots and video are disabled to keep credentials out of artifacts.
+**Browser acceptance tests.** The regular test scripts run [Playwright](../frontend/e2e/session.spec.ts) in Chromium, Firefox and WebKit through Nginx. The browser shares the test gateway's network namespace for loopback access. Plain HTTP at the gateway hostname exercises insecure-context handling. PostgreSQL and Redis are temporary. All workers share the same Redis quotas. Each worker uses distinct test phone numbers so restarting a failed worker cannot trigger the previous worker's resend cooldown. The test-only WebKit network monitor allows offline simulation on a network without a default route. Test images include the browsers, so the first download may be large. Traces, screenshots and video are disabled to keep credentials out of artifacts.
 
 ## Future native clients
 
