@@ -15,4 +15,8 @@ firefox=$(node -p "require('playwright').firefox.executablePath()")
 policies="$(dirname "$firefox")/distribution"
 mkdir -p "$policies"
 printf '{"policies":{"Certificates":{"Install":["%s"]}}}\n' "$root" > "$policies/policies.json"
+if [ "${1:-}" = --hmr ]; then
+    export NODE_PATH="$PWD/node_modules"
+    exec node /tool/test/hmr.cjs
+fi
 exec ./node_modules/.bin/playwright test "$@"

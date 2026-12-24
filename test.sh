@@ -11,12 +11,23 @@ project="relay-test-$(random_id)"
 RELAY_TEST_PASSWORD=$(random_id)
 export RELAY_TEST_PASSWORD
 compose_test() {
+    if [ "$mode" = --hmr ]; then
+        set -- -f compose.test-hmr.yaml "$@"
+    fi
     docker compose -p "$project" -f compose.test.yaml "$@"
 }
 
-compose_test build api web browser-api browser-web gateway browsers tls-proof gateway-tls
+mode=${1:-}
 trap 'compose_test down' EXIT
 trap 'exit 1' HUP INT TERM
+if [ "$mode" = --hmr ]; then
+    compose_test build browser-api browser-web gateway gateway-tls browsers
+    compose_test up -d --wait test-db test-cache
+    compose_test up -d --wait browser-web
+    compose_test run -T --rm --no-deps browsers
+    exit 0
+fi
+compose_test build api web browser-api browser-web gateway browsers tls-proof gateway-tls
 compose_test run -T --rm --no-deps tls-proof
 compose_test up -d --wait test-db test-cache
 compose_test run -T --rm --no-deps api

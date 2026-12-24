@@ -54,6 +54,14 @@ The [Playwright checks](../../frontend/e2e/security.spec.ts) cover four cases in
 
 These tests check the permissions header, not physical device prompts. The existing account tests also verify client navigation without an unexpected document reload. Plain HTTP is limited to the unsupported-context case. The constrained CA proof remains separate.
 
+## Development hot reload
+
+This follow-up to 3.2a.2 uses a separate Compose overlay and Next.js dev target. Both development services require `APP_ENV=development`. The policy also requires Next development mode and the dev target's `FRAPE_HMR=1`. Ordinary setup runs a standalone production build even with the mock OTP provider enabled.
+
+Fast Refresh evaluates modules, injects style elements and assigns development chunk URLs. The dev policy permits `unsafe-eval` for scripts and `unsafe-inline` only for style elements, and omits Trusted Types sink enforcement. Nonces, strict-dynamic, the policy name restriction, blocked script and style attributes and same-origin connections remain in place. Nginx upgrades only the exact `/_next/hmr` path with a matching HTTPS Origin. The default gateway returns 404 there.
+
+The [live edit proof](../../infrastructure/tls/test/hmr.cjs) opens three browsers on HTTPS, edits one temporary source copy, checks for WSS frames, the changed heading and surviving window state, and rejects CSP violations, page errors and cross-origin access. The [production suite](../../frontend/e2e/security.spec.ts) separately checks every current page for forbidden CSP keywords, requires Trusted Types enforcement and checks the gateway denial.
+
 ## Remaining reviews and exit criteria
 
 Future review still needs browser history after logout, cache and worker lifecycle boundaries and the remaining [header and lifecycle requirements](threat-model.md#mandatory-before-33). Require actual browser evidence and the complete regression suite. No persistent messaging keys or product messaging features in this checkpoint.

@@ -36,6 +36,18 @@ Setup creates a local, Git-ignored `.env` from [.env.example](.env.example) with
 
 Open [Frap-E](https://localhost:3000/) using the default port, or use the web port printed by setup. Open [System status](https://localhost:3000/status) to check service health without signing in.
 
+### Optional hot reload
+
+After HTTPS setup, use this command from the repository root with `APP_ENV=development`. If you have a `.env.development` sidecar, include the two `--env-file` options described above.
+
+```sh
+docker compose -f compose.yaml -f compose.hmr.yaml up -d --build --wait
+```
+
+Open the same HTTPS URL and edit a component under `frontend/src`. For example, change the heading in [Status.tsx](frontend/src/features/status/Status.tsx) while viewing `/status`. The container reads the source through a read-only bind mount. Rebuild for dependency or configuration changes. This mode exposes development tooling and [relaxes the browser policy](docs/security/browser-hardening-plan.md#development-hot-reload). Use only fictional accounts on a trusted local machine.
+
+Rerun `.\setup.ps1` or `./setup.sh` to return to the production build and strict policy. Reload open tabs after switching modes.
+
 ### Local URLs through Nginx
 
 | Route | Default URL |
@@ -62,6 +74,7 @@ The test scripts build an isolated stack with temporary PostgreSQL and Redis sto
 | Task | PowerShell | macOS and Linux |
 | --- | --- | --- |
 | Backend, database integration, frontend, TypeScript and browser checks | `.\test.ps1` | `./test.sh` |
+| Isolated hot reload in all three browsers | `.\test.ps1 -HotReload` | `./test.sh --hmr` |
 | Simulate a Redis outage | `.\verify.ps1` | `./verify.sh` |
 | Stop services, keeping data | `docker compose stop` | `docker compose stop` |
 

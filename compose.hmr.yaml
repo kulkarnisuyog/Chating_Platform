@@ -1,0 +1,20 @@
+# Opt in after local HTTPS setup. The normal Compose stack stays production-built.
+services:
+  nginx:
+    environment:
+      APP_ENV: ${APP_ENV:?Use explicit development mode for hot reload}
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        test "$$APP_ENV" = development || { echo 'Hot reload requires APP_ENV=development' >&2; exit 1; }
+        exec /docker-entrypoint.sh nginx -g 'daemon off;'
+    volumes:
+      - ./infrastructure/nginx/dev-hmr.conf:/etc/nginx/hmr.conf:ro
+  web:
+    build:
+      target: dev
+    environment:
+      APP_ENV: ${APP_ENV:?Use explicit development mode for hot reload}
+    volumes:
+      - ./frontend/src:/srv/src:ro

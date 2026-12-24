@@ -2,12 +2,16 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 export function proxy(request: NextRequest) {
+  // Next substitutes NODE_ENV at build time. The second gate belongs only to
+  // the dev Docker target. APP_ENV=development alone must never loosen CSP.
+  const hmr = process.env.NODE_ENV === "development" && process.env.FRAPE_HMR === "1";
   const nonce = randomBytes(24).toString("base64");
   const policy = [
     "default-src 'none'",
-    "script-src 'nonce-" + nonce + "' 'strict-dynamic'",
+    "script-src 'nonce-" + nonce + "' 'strict-dynamic'" + (hmr ? " 'unsafe-eval'" : ""),
     "script-src-attr 'none'",
     "style-src 'self' 'nonce-" + nonce + "'",
+    ...(hmr ? ["style-src-elem 'self' 'unsafe-inline'"] : []),
     "style-src-attr 'none'",
     "connect-src 'self'",
     "img-src 'self'",
@@ -18,7 +22,8 @@ export function proxy(request: NextRequest) {
     "worker-src 'none'",
     "object-src 'none'",
     "trusted-types default",
-    "require-trusted-types-for 'script'",
+    // Dev tooling evaluates refresh modules and assigns non-production chunk URLs.
+    ...(hmr ? [] : ["require-trusted-types-for 'script'"]),
   ].join("; ");
 
   // Next reads the request CSP when attaching nonces to the rendered scripts.

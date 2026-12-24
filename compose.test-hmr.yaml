@@ -1,0 +1,21 @@
+# Isolated source copy. No writable host mounts.
+services:
+  gateway:
+    volumes:
+      - ./infrastructure/nginx/dev-hmr.conf:/etc/nginx/hmr.conf:ro
+  browser-web:
+    build:
+      target: dev
+    environment:
+      APP_ENV: development
+    command: ["sh", "-ec", "cp -R /seed/. /srv/src/ && exec sh dev.sh"]
+    volumes:
+      - ./frontend/src:/seed:ro
+      - hmr-source:/srv/src
+  browsers:
+    command: ["sh", "/tool/test/accounts.sh", "--hmr"]
+    volumes:
+      - hmr-source:/probe-src
+volumes:
+  hmr-source:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=8m"}

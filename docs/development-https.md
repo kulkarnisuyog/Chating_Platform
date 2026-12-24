@@ -26,6 +26,30 @@ The 90-day leaf needs renewal when 14 days or less remain. Setup stops and reque
 
 For uninstall, stop services, verify the fingerprint and type `REMOVE`. Uninstall preserves files. After confirming removal from every affected trust store, remove only the dedicated generated certificate directory if retiring it. Check other checkouts that share the same root first. If the passphrase is lost, the CA approaches its two-year expiry, or a key might be compromised, uninstall, retire the directory and repeat first use with a fresh hierarchy.
 
+### Windows removal from a new PowerShell window
+
+Open PowerShell 5.1 or 7 as the same Windows user in the repository root. Restore any custom `FRAPE_TLS_DIR` and Compose project override used at setup first. Leave the certificate files in place. These commands read the public certificate again so they work independently of the installation window.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$base = if ($env:FRAPE_TLS_DIR) { $env:FRAPE_TLS_DIR } else { Join-Path $HOME '.frape/tls' }
+$path = (Resolve-Path -LiteralPath (Join-Path $base 'root.crt')).ProviderPath
+$root = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($path)
+$thumbprint = $root.Thumbprint
+$root.Dispose()
+Write-Output "Expected root thumbprint $thumbprint"
+$options = @()
+if (Test-Path -LiteralPath '.env.development') {
+    $options = @('--env-file', '.env.development', '--env-file', '.env')
+}
+docker compose @options stop
+if ($LASTEXITCODE) { throw 'Compose stop failed' }
+.\certificates.ps1 uninstall
+Test-Path -LiteralPath "Cert:\CurrentUser\Root\$thumbprint"
+```
+
+At the prompt, compare the displayed thumbprint with the one recorded at installation. Type `REMOVE` only if they match. The final command must print `False`. Restart browsers and separately remove any trust you manually added to browser-specific stores. Interactive Windows removal and native browser verification remain untested.
+
 ## Isolation and verification
 
 - A digest-pinned [OpenSSL](https://openssl-library.org/source/license/index.html) container (3.5.10, Apache-2.0) replaces the proposed host Smallstep download. It uses a read-only filesystem, no network, disabled core dumps and a private tmpfs. Signing stops if the tool cannot establish tmpfs and swap protection. On an incompatible rootless or cgroup setup, fix memory and swap controls before retrying.

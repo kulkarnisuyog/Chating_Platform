@@ -1,6 +1,23 @@
 import { expect, test } from "@playwright/test";
 
 const other = "https://127.0.0.1:8443";
+test("production excludes development CSP permissions and the HMR endpoint", async ({ request }) => {
+  for (const path of [
+    "/", "/status", "/login", "/onboarding", "/profile", "/search", "/session",
+    "/settings/devices", "/settings/sessions", "/users/00000000-0000-4000-8000-000000000001",
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    const policy = response.headers()["content-security-policy"];
+    expect(policy, path).toContain("require-trusted-types-for 'script'");
+    expect(policy, path).not.toMatch(/unsafe-(?:eval|inline)/i);
+  }
+  const response = await request.get("/_next/hmr?id=probe", {
+    headers: { Origin: "https://localhost:8080" },
+  });
+  expect(response.status()).toBe(404);
+});
+
 const nonceOf = (policy: string) => {
   const match = policy.match(/script-src 'nonce-([A-Za-z0-9+/]{32})'/);
   if (!match) throw new Error("Missing per-response script nonce");
