@@ -48,7 +48,7 @@ Use controlled fixtures to supply an unexpected first identity, a substituted kn
 
 **No persistent messaging keys or recoverable MLS secrets until these checks pass.** Checkpoint 3.2 is limited to ephemeral keys and synthetic data. If implementing these prerequisites needs separate work, request approval for a hardening checkpoint before 3.3. This document changes no policies on the running stack.
 
-The reviewed [Next.js configuration](../../frontend/next.config.mjs) and [Nginx configuration](../../infrastructure/nginx/nginx.conf) do not establish an enforced application CSP or production TLS. Existing origin checks, IndexedDB coordination and HttpOnly refresh cookies are useful starting points. They do not constitute isolation for messaging keys.
+The [Next.js proxy](../../frontend/src/proxy.ts) and [Nginx configuration](../../infrastructure/nginx/nginx.conf) now enforce the [application policy](browser-hardening-plan.md#enforced-browser-policy-32a2) on the local HTTPS stack. Production TLS remains a separate deployment requirement. Existing origin checks, IndexedDB coordination and HttpOnly refresh cookies are useful starting points. They do not constitute isolation for messaging keys.
 
 | Gate | Required protection | Evidence required |
 | --- | --- | --- |

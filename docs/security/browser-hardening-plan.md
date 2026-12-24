@@ -1,6 +1,6 @@
 # 3.2a browser hardening plan
 
-The [3.2a.1 local HTTPS implementation](../development-https.md) follows 3.2b. Browser policy work is still pending. The [browser gates](threat-model.md#mandatory-before-33) remain mandatory before 3.3.
+The [3.2a.1 local HTTPS implementation](../development-https.md) follows 3.2b. The application policy is implemented in 3.2a.2. The remaining checkpoint requires separate approval. The [browser gates](threat-model.md#mandatory-before-33) remain mandatory before 3.3.
 
 ## First review — prove trust in CI
 
@@ -33,8 +33,29 @@ Keep the existing setup scripts for PowerShell 5.1 and 7 and POSIX shells. Resol
 - **Linux** — create a host directory owned by the invoking user with mode 0700 and a server key with mode 0600. Bind-mount only the leaf key and public chain read-only, outside all image builds. In standard rootful Docker, the Nginx root master opens the static key during startup and reload before handing off to unprivileged workers. Workers need no key file access. Test master startup, worker and unrelated host-user denial, renewal and reload. Recreate the container when rotating a single-file bind mount so it sees the new inode. For rootless Docker verify the mapped master UID can read the owner-only file. If user namespace remapping prevents access, use a narrowly scoped ACL for the mapped master UID or stop with guidance. Never broaden group or world permissions. Nginx never receives the issuer key. Use equivalent owner-only ACLs on Windows.
 - Validate HTTPS readiness, strict origin checks and Secure host-only session cookies even with development mock OTP. Verify the mock provider remains disabled outside development. Keep the application on one canonical HTTPS origin and isolate interactive API documentation. Preserve current ingress isolation and spoofed-header tests.
 
+## Enforced browser policy (3.2a.2)
+
+The [Next.js proxy](../../frontend/src/proxy.ts) generates a 192-bit nonce per request, replaces any incoming nonce and policy headers and passes the CSP to both the renderer and the response. The root layout forces dynamic rendering. This costs server work on each navigation. Nginx sends no-store for everything except Next.js static assets and applies a closed fallback policy to responses without an application CSP. No nonce-bearing page should be shared or reused.
+
+Scripts start from the fresh nonce. Strict dynamic loading delegates trust to those scripts for lazy chunks. The [Trusted Types policy](../../frontend/src/instrumentation-client.ts) accepts only the script URL setter with a relative JavaScript filename in the local Next.js chunk directory. It does not convert raw HTML or script text. The pinned Turbopack runtime needs the original relative path for chunk registration. Recheck this boundary on framework upgrades. The policy also restricts styles, images, fonts, connections and forms, forbids framing, base changes, workers and objects, and denies other resource types by default.
+
+The [application gateway](../../infrastructure/nginx/nginx.conf) sets nosniff, no-referrer, frame denial, same-origin opener and resource policies and permission restrictions. Camera, microphone, geolocation, payment, USB and display capture are disabled where supported. Local HSTS remains off. The separate development documentation host does not receive the application policy.
+
+### Browser evidence
+
+Both test scripts start a disposable issuer and TLS gateway. The issuer uses private tmpfs, deletes the root after signing and discards the issuer key after issuing the leaf. Only Nginx gets the leaf key. The test client imports the public root into its own Linux CA bundle and Chromium NSS database, uses Firefox certificate installation policy for temporary profiles and supplies the public root to Node. No host stores are changed. Native Windows trust installation, removal and native browser trust remain untested.
+
+The [Playwright checks](../../frontend/e2e/security.spec.ts) cover four cases in every engine.
+
+- Real page hydration with fresh nonces, no CSP violations on normal loads, no referrer disclosure on the readiness call and headers on HTML, health, API and error responses.
+- A controlled HTML fixture retaining real response headers with one authorized probe script. It exercises blocked inline and external scripts, event handlers, string compilation, styles, outbound fetches, forms, frames, images, URL base changes and worker or Trusted Types restrictions. Test-only content stays outside the app.
+- A second reachable HTTPS origin that can load a control frame but receives an explicit frame-ancestors refusal from the application. Browser reads of credentialed and opaque cross-origin API responses fail.
+- Matched JavaScript and plain-text responses to test MIME enforcement and a cross-origin popup that cannot access its opener.
+
+These tests check the permissions header, not physical device prompts. The existing account tests also verify client navigation without an unexpected document reload. Plain HTTP is limited to the unsupported-context case. The constrained CA proof remains separate.
+
 ## Remaining reviews and exit criteria
 
-After the proof, implement developer TLS and then enforced CSP. Use fresh per-response nonces and dynamic rendering, deny default access, restrict scripts, connections and forms, disallow framing, objects and base changes, and avoid unsafe inline or eval exceptions. Test navigation, hydration, injection blocking, cross-origin denial, no-store responses, browser history after logout, cache and worker boundaries, Trusted Types where supported and the remaining [header and lifecycle requirements](threat-model.md#mandatory-before-33). Require actual browser evidence and the complete regression suite. No persistent messaging keys or product messaging features in this checkpoint.
+Future review still needs browser history after logout, cache and worker lifecycle boundaries and the remaining [header and lifecycle requirements](threat-model.md#mandatory-before-33). Require actual browser evidence and the complete regression suite. No persistent messaging keys or product messaging features in this checkpoint.
 
-Expected changes span setup, verification and certificate scripts, Compose, Nginx, Next.js proxy and layout, backend origin and cookie settings, Playwright, CI, exclusions and developer documentation. No schema changes. Require clean-clone setup, renewal, uninstall, declined prompts and unattended failure tests across supported platforms before acceptance.
+Require clean-clone setup, renewal, uninstall, declined prompts and unattended failure tests across supported platforms before acceptance.

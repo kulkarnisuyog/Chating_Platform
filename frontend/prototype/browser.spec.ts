@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
 async function serveProbe(context: BrowserContext) {
-    const origin = "http://127.0.0.1:9182";
+    const origin = "https://127.0.0.1:9182";
     const unexpected: string[] = [];
     await context.route("**/*", route => {
       const url = route.request().url();

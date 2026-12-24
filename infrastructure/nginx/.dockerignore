@@ -1,3 +1,5 @@
 **
-!*.conf
+!nginx.conf
+!listen.conf
+!docs.conf
 !load-key.sh

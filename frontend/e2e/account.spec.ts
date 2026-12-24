@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
-const origin = "http://127.0.0.1:8080";
+const origin = "https://localhost:8080";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
@@ -62,8 +62,10 @@ test("entry, OTP errors and resend, required onboarding, profile edits and logou
   await button(page, "Resend code").click();
   expect((await response).status()).toBe(202);
   await expect(code(page)).toHaveValue("");
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
   await verify(page);
   await expect(page).toHaveURL(/\/onboarding$/);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
   await page.goto("/search");
   await expect(page).toHaveURL(/\/onboarding$/);
   await expect(page.getByText(/username is permanent/)).toBeVisible();

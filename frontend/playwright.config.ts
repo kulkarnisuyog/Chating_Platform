@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   timeout: 45_000,
   use: {
-    baseURL: "http://127.0.0.1:8080",
+    baseURL: "https://localhost:8080",
     trace: "off", screenshot: "off", video: "off",
   },
   projects: ["chromium", "firefox", "webkit"].map(name => ({

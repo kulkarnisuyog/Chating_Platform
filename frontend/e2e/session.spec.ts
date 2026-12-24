@@ -121,14 +121,14 @@ test("offline skips refresh and preserves the session", async ({ page, context }
 
 test("replaying a spent cookie invalidates the replacement", async ({ page, context }) => {
   await login(page);
-  const original = (await context.cookies()).find(c => c.name === "relay_refresh")!;
-  expect(original.httpOnly && original.sameSite === "Strict").toBe(true);
+  const original = (await context.cookies()).find(c => c.name === "__Host-relay_refresh")!;
+  expect(original.httpOnly && original.secure && original.sameSite === "Strict").toBe(true);
   const next = page.waitForResponse(r => r.url().endsWith("/refresh"));
   await rotate(page);
   await next;
   await click(page, "Check access");
   await expect(page.getByText("Session verified")).toBeVisible();
-  const current = (await context.cookies()).find(c => c.name === "relay_refresh")!;
+  const current = (await context.cookies()).find(c => c.name === "__Host-relay_refresh")!;
   expect(current.value !== original.value).toBe(true);
   for (const cookie of [original, current]) {
     await context.addCookies([cookie]);
@@ -265,7 +265,7 @@ for (const condition of ["locks", "storage", "indexedDB", "http"]) {
     if (condition === "storage") await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error(); } }));
     let sent = 0;
     page.on("request", r => { if (r.url().includes("/api/v1/auth/")) sent++; });
-    await page.goto(condition === "http" ? "http://gateway:8080/session" : "/session");
+    await page.goto(condition === "http" ? "http://gateway:8081/session" : "/session");
     await expect(page.getByText(/Use HTTPS/)).toBeVisible();
     await expect(page.getByRole("button")).toHaveCount(0);
     expect(sent).toBe(0);
