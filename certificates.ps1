@@ -38,7 +38,14 @@ if (!(Test-Path -LiteralPath $base)) {
     Set-Acl -LiteralPath $base -AclObject $acl
 }
 $folder = Get-Item -LiteralPath $base
+if (!$folder.PSIsContainer) { throw 'Expected a TLS directory.' }
 if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing a linked certificate directory.' }
+if (Test-Path -LiteralPath $root -PathType Container) {
+    throw 'TLS setup failed: root.crt is a directory. Expected a certificate file. Inspect the TLS directory before retrying.'
+}
+if ($Action -eq 'setup' -and !(Test-Path -LiteralPath $root) -and (Get-ChildItem -Force -LiteralPath $base)) {
+    throw 'TLS setup failed: root.crt is missing from a nonempty directory. Inspect the existing files before retrying.'
+}
 $acl = Get-Acl -LiteralPath $base
 if (!$acl.AreAccessRulesProtected -or ($acl.Access | Where-Object {
     $_.AccessControlType -eq 'Allow' -and
@@ -52,7 +59,8 @@ if ($Action -eq 'renew') { Invoke-FrapeIssuer renew; return }
 if ($Action -ne 'uninstall') {
     if ($Action -eq 'setup' -and !(Test-Path -LiteralPath $root)) {
         Invoke-FrapeIssuer init
-    } else { Invoke-FrapeIssuer status }
+    } elseif ($Action -eq 'setup') { Invoke-FrapeIssuer prepare }
+    else { Invoke-FrapeIssuer status }
 }
 $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($root)
 $store = [Security.Cryptography.X509Certificates.X509Store]::new('Root','CurrentUser')

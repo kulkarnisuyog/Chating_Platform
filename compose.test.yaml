@@ -49,7 +49,9 @@ services:
       REDIS_HOST: test-cache
       POSTGRES_PASSWORD: ${RELAY_TEST_PASSWORD:?Run the test script}
     command: ["sh", "-ec", "export OTP_SECRET=$$(cat /proc/sys/kernel/random/uuid) JWT_SIGNING_SECRET=$$(cat /proc/sys/kernel/random/uuid); alembic upgrade head; exec python -m app.main"]
-    volumes: ["test-socket:/run/relay"]
+    depends_on:
+      gateway-tls: {condition: service_healthy}
+    volumes: ["test-socket:/run/relay", "test-public:/run/frape-ca:ro"]
     healthcheck:
       test: ["CMD", "python", "check_health.py", "socket"]
       interval: 2s
@@ -80,6 +82,7 @@ services:
     volumes:
       - test-socket:/run/relay:ro
       - test-server:/root/frape-server:ro
+      - test-public:/run/frape-ca:ro
       - ./infrastructure/nginx/test-listen.conf:/etc/nginx/docs.conf:ro
     depends_on:
       browser-api: {condition: service_healthy}

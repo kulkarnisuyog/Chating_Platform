@@ -22,6 +22,8 @@ jobs:
           docker run --rm --read-only --network none --memory 128m --memory-swap 128m --ulimit core=0 \
             --user 1001:1001 --tmpfs /work:mode=0700,uid=1001,gid=1001 --tmpfs /out:mode=0700,uid=1001,gid=1001 \
             -v "$PWD/infrastructure/tls:/tool:ro" --entrypoint sh "$(cat infrastructure/tls/image)" /tool/test/lifecycle.sh
+      - name: Check missing and invalid TLS mounts
+        run: pwsh -NoProfile -File infrastructure/tls/test/mounts.ps1
       - run: ./setup.sh --isolated
       - run: ./test.sh
       - name: Prove Fast Refresh over HTTPS in three browsers

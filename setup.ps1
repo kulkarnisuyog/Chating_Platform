@@ -39,7 +39,7 @@ try {
     if (Test-Path -LiteralPath .env.development) {
         $options = @('--env-file', '.env.development', '--env-file', '.env')
     }
-    $config = docker compose @options config --format json | Out-String | ConvertFrom-Json
+    $config = docker compose @options config --no-env-resolution --format json | Out-String | ConvertFrom-Json
     if ($LASTEXITCODE) { throw 'Invalid Compose configuration.' }
     $port = $config.services.nginx.ports[0].published
     $docs = $config.services.nginx.ports[1].published

@@ -31,7 +31,7 @@ try {
         $options = @('--env-file', '.env.development', '--env-file', '.env')
     }
     try {
-        docker compose @options exec -T nginx sh -ec 'test $(stat -c %a /run/frape-key/leaf.key) = 600; nginx -t; curl -fsS --cacert /run/frape-root.crt https://127.0.0.1:8443/docs >/dev/null'
+        docker compose @options exec -T nginx sh -ec 'test $(stat -c %a /run/frape-key/leaf.key) = 600; nginx -t; curl -fsS --cacert /run/frape-ca/root.crt https://127.0.0.1:8443/docs >/dev/null'
         if ($LASTEXITCODE) { throw 'HTTPS key, configuration or docs check failed' }
         docker compose @options exec -T -u nginx nginx sh -ec 'test ! -r /run/frape-key/leaf.key; test ! -r /root/frape-server/leaf.key'
         if ($LASTEXITCODE) { throw 'The worker can access the TLS key' }

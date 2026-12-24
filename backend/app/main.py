@@ -1,3 +1,4 @@
+import ssl
 import time
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -92,6 +93,10 @@ async def access_log(request: Request, call_next):
 
 
 def serve():
+    try:
+        ssl.create_default_context(cafile="/run/frape-ca/root.crt")
+    except OSError:
+        raise SystemExit("TLS startup failed: expected a readable root.crt certificate file. Run setup first.") from None
     uvicorn.run(app, uds="/run/relay/api.sock", proxy_headers=False,
                 log_config=None, access_log=False)
 

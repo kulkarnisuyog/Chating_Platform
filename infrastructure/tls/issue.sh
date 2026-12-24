@@ -2,7 +2,10 @@
 . /tool/ca.sh
 check() {
     for file in root.crt issuer.crt server/chain.crt server/leaf.key; do
-        test -f "/out/$file" && test ! -L "/out/$file" || exit 1
+        if [ ! -f "/out/$file" ] || [ ! -s "/out/$file" ] || [ -L "/out/$file" ]; then
+            echo "TLS setup failed: expected a nonempty regular file at $file. Inspect the existing certificate directory." >&2
+            exit 1
+        fi
     done
     test ! -e /out/root.key
     openssl verify -CAfile /out/root.crt -untrusted /out/issuer.crt \
@@ -16,7 +19,28 @@ check() {
     openssl x509 -in /out/root.crt -noout -fingerprint -sha256
 }
 
+# Only the public root is shared with the unprivileged API. Never mount the CA
+# workspace. Required empty env files gate Compose before it submits bind paths.
+publish() {
+    test ! -L /out/public && test ! -L /out/server || exit 1
+    if [ ! -d /out/public ]; then mkdir -m 755 /out/public; fi
+    if [ -e /out/public/root.crt ] || [ -L /out/public/root.crt ]; then
+        test -f /out/public/root.crt && test ! -L /out/public/root.crt &&
+            cmp -s /out/root.crt /out/public/root.crt ||
+            { echo 'TLS setup failed: invalid public/root.crt. Inspect the TLS directory.' >&2; exit 1; }
+    else
+        install -m 644 /out/root.crt /out/public/root.crt
+    fi
+    for dir in public server; do
+        marker=/out/$dir/run-setup-first.env
+        if [ ! -e "$marker" ] && [ ! -L "$marker" ]; then (set -C; : > "$marker"); fi
+        test -f "$marker" && test ! -L "$marker" && test ! -s "$marker" ||
+            { echo "Invalid TLS setup marker in $dir" >&2; exit 1; }
+    done
+}
+
 case "$1" in
+    prepare) check; publish; exit 0 ;;
     status) check; exit 0 ;;
     init|isolated)
         [ -z "$(ls -A /out)" ] || { echo 'Expected an empty certificate directory.' >&2; exit 1; }
@@ -48,3 +72,4 @@ chmod 600 /out/server/key.new
 mv /out/server/key.new /out/server/leaf.key
 mv /out/server/chain.new /out/server/chain.crt
 check
+publish

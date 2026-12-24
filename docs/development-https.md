@@ -12,6 +12,14 @@ Use [setup](../README.md#quick-start) from a trusted checkout. The application l
 
 The Windows script uses CurrentUser Root. macOS uses the login keychain for SSL. Linux changes the system CA directory for all users only after approval. On managed or shared machines consult the administrator first. Non-interactive normal setup requires existing trusted certificates, no signing or unlock prompt and no trust changes. Isolated CI setup uses a fresh private directory via the FRAPE_TLS_DIR process environment and `--isolated` or `-Isolated`. It never installs host trust and leaves no renewable issuer. Do not use isolated mode as an interactive browser setup.
 
+## Startup checks
+
+Run setup before starting Compose directly, including on upgrades. Setup verifies the certificate chain and server key, then publishes a copy of the public root at `public/root.crt`. The API receives only the read-only public directory. Nginx also receives the read-only server directory. Neither service mounts the CA workspace. The original `root.crt` remains the certificate used for host trust.
+
+Both directories contain an empty `run-setup-first.env` file. Compose must open these required files before sending bind mounts to Docker. Leave them empty and private. Docker Desktop on Windows can create missing bind sources even with `create_host_path: false`. Directory mounts also prevent a missing certificate filename from becoming a host directory. The services check the files at startup. A failed check requires inspecting the installation before retrying. Do not delete the CA or its trust record as a troubleshooting shortcut.
+
+The [mount regression test](../infrastructure/tls/test/mounts.ps1) uses temporary fixtures and a unique project. Run `powershell.exe -NoProfile -File infrastructure/tls/test/mounts.ps1` on Windows. Linux CI runs it with PowerShell 7. It checks direct Compose startup with and without hot reload, missing directories, and missing or directory-valued certificate and key files.
+
 ## Keys and renewal
 
 The default storage directory is `.frape/tls` under the current user's home, outside the checkout. Override FRAPE_TLS_DIR in the shell, consistently for all commands, if a separate hierarchy is needed. Choose an unused path outside any build context. Protect this location from backups, other users and synchronization. POSIX setup expects owner mode 0700 and Windows setup creates an owner-only ACL. Use a local trusted Docker daemon.

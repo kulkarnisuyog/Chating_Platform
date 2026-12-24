@@ -37,7 +37,7 @@ fi
 if [ -f .env.development ]; then
     export COMPOSE_ENV_FILES=.env.development,.env
 fi
-settings=$(docker compose config --environment)
+settings=$(docker compose config --no-env-resolution --environment)
 port=$(printf '%s\n' "$settings" | sed -n 's/^WEB_HOST_PORT=//p')
 origin=$(printf '%s\n' "$settings" | sed -n 's/^WEB_ORIGIN=//p')
 if [ -n "$origin" ] && [ "$origin" != "https://localhost:${port:-3000}" ]; then

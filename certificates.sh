@@ -6,6 +6,14 @@ action=${1:-status}
 if [ "$action" = isolated ]; then : "${FRAPE_TLS_DIR:?Set a fresh directory for isolated tests}"; fi
 base=${FRAPE_TLS_DIR:-$HOME/.frape/tls}
 case "$base" in /*) ;; *) echo 'Use an absolute certificate directory.' >&2; exit 1 ;; esac
+if [ -d "$base/root.crt" ]; then
+    echo 'TLS setup failed: root.crt is a directory. Expected a certificate file. Inspect the TLS directory before retrying.' >&2
+    exit 1
+fi
+if [ "$action" = setup ] && [ -d "$base" ] && [ ! -e "$base/root.crt" ] && [ -n "$(ls -A "$base")" ]; then
+    echo 'TLS setup failed: root.crt is missing from a nonempty directory. Inspect the existing files before retrying.' >&2
+    exit 1
+fi
 if [ "$action" = setup ] || [ "$action" = isolated ]; then mkdir -p "$base"; fi
 base=$(cd "$base" && pwd -P)
 case "$base/" in "$(pwd -P)/"*) echo 'Keep certificates outside the checkout.' >&2; exit 1 ;; esac
@@ -33,7 +41,7 @@ case "$action" in
     renew) interactive; issue renew -it; exit ;;
     status) issue status; exit ;;
     setup)
-        if [ ! -e "$root" ]; then interactive; issue init -it; else issue status; fi ;;
+        if [ ! -e "$root" ]; then interactive; issue init -it; else issue prepare; fi ;;
     uninstall) test -f "$root" ;;
     *) echo 'Expected setup, status, isolated, renew or uninstall.' >&2; exit 1 ;;
 esac

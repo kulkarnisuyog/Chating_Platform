@@ -103,6 +103,9 @@ In a POSIX shell use `export COMPOSE_PROJECT_NAME=relay-alt WEB_HOST_PORT=13000 
 
 ## Troubleshooting
 
+- **Missing `run-setup-first.env`.** Run `.\setup.ps1` or `./setup.sh` before direct Compose commands, including hot reload. Existing valid certificate installations need setup once to prepare the [TLS mounts](docs/development-https.md#startup-checks). Never create the marker files by hand.
+- **`root.crt` is a directory or a TLS file is missing.** Stop and inspect the configured TLS directory. Preserve existing files and trust records. Setup does not delete or replace a malformed hierarchy.
+
 - **Docker not running.** Start Docker Desktop or the Docker Engine service. Wait until `docker info` shows a server and `docker compose version` succeeds. Update Compose if it lacks `--wait` or `--wait-timeout`, then retry setup.
 - **Port already in use.** Check `docker ps` for existing bindings. Change the affected host port in `.env` to a free port, check for shell overrides and rerun setup. Use the new port in the browser.
 - **Unhealthy services or migration errors.** Check `docker compose ps -a` and `docker compose logs --tail 30 migrate api web`. Preserve the original database password. Changing it in `.env` alone cannot update an initialized volume.

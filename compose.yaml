@@ -57,9 +57,16 @@ services:
       db: {condition: service_healthy}
   api:
     <<: *backend
+    # Compose must open this empty file before Docker Desktop sees the bind.
+    env_file: &public-ready "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/public/run-setup-first.env"
     volumes:
       - api_socket:/run/relay
-      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/root.crt:/run/frape-root.crt:ro"
+      - &tls-root
+        type: bind
+        source: ${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/public
+        target: /run/frape-ca
+        read_only: true
+        bind: {create_host_path: false}
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -70,6 +77,9 @@ services:
       retries: 10
   nginx:
     build: ./infrastructure/nginx
+    env_file:
+      - *public-ready
+      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/server/run-setup-first.env"
     labels:
       # A renewed public chain must recreate the master before health checks.
       frape.local.chain: ${FRAPE_CHAIN_ID:-manual}
@@ -78,13 +88,17 @@ services:
       - "127.0.0.1:${DOCS_HOST_PORT:-8443}:8443"
     volumes:
       - api_socket:/run/relay:ro
-      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/server:/root/frape-server:ro"
-      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/root.crt:/run/frape-root.crt:ro"
+      - type: bind
+        source: ${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/server
+        target: /root/frape-server
+        read_only: true
+        bind: {create_host_path: false}
+      - *tls-root
     tmpfs: ["/run/frape-key:mode=0700,noexec,nosuid,nodev"]
     depends_on:
       api: {condition: service_healthy}
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS --cacert /run/frape-root.crt https://localhost:8080/health/ready https://localhost:8080/ >/dev/null"]
+      test: ["CMD-SHELL", "curl -fsS --cacert /run/frape-ca/root.crt https://localhost:8080/health/ready https://localhost:8080/ >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 15

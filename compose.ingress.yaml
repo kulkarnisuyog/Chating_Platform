@@ -8,10 +8,15 @@ services:
       OTP_IP_REQUESTS: 10
     command: ["python", "-m", "tests.ingress_probe"]
   client:
+    env_file: "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/public/run-setup-first.env"
     environment:
       WEB_ORIGIN: https://localhost:${WEB_HOST_PORT:-3000}
     volumes:
-      - "${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/root.crt:/run/frape-root.crt:ro"
+      - type: bind
+        source: ${FRAPE_TLS_DIR:-${HOME:-${USERPROFILE}}/.frape/tls}/public
+        target: /run/frape-ca
+        read_only: true
+        bind: {create_host_path: false}
     image: ${COMPOSE_PROJECT_NAME}-probe
     command: ["python", "-m", "tests.probe_client"]
     profiles: [probe]

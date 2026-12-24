@@ -12,7 +12,7 @@ class Gateway(HTTPConnection):
         super().__init__("localhost", 8080, timeout=8)
 
     def connect(self):
-        context = ssl.create_default_context(cafile="/run/frape-root.crt")
+        context = ssl.create_default_context(cafile="/run/frape-ca/root.crt")
         with socket.create_connection(("nginx", 8080), timeout=self.timeout) as raw:
             self.sock = context.wrap_socket(raw, server_hostname=self.host)
 
