@@ -2,7 +2,7 @@ const { chromium, firefox, webkit } = require("playwright");
 const phase = process.argv[2];
 const trusted = phase === "trusted";
 
-async function navigate(engine, url, label, allowed) {
+async function navigate(engine, url, label, allowed, rejection = /ERR_CERT_|SEC_ERROR_|Unacceptable TLS certificate/) {
   // Separate launches prevent an earlier TLS error page interrupting the next navigation.
   const profile = "/home/pwuser/" + engine.name() + "-" + phase;
   const context = await engine.launchPersistentContext(profile, { headless: true });
@@ -12,7 +12,7 @@ async function navigate(engine, url, label, allowed) {
     try {
       response = await page.goto(url, { timeout: 8000 });
     } catch (error) {
-      if (allowed || !/ERR_CERT_|SEC_ERROR_|Unacceptable TLS certificate/.test(error.message)) throw error;
+      if (allowed || !rejection.test(error.message)) throw error;
       return;
     }
     if (!allowed) throw new Error("Unexpected trust for " + label);
@@ -35,6 +35,14 @@ async function navigate(engine, url, label, allowed) {
           await navigate(engine, url, ca + "-" + name, trusted && (i === 1 || j === 0));
         }
       }
+    }
+    if (trusted) {
+      await navigate(engine, "https://localhost:19446/", "restricted-hostname", true);
+      await navigate(engine, "https://127.0.0.1:19446/", "restricted-hostname-ip", false,
+        /ERR_CERT_COMMON_NAME_INVALID|SSL_ERROR_BAD_CERT_DOMAIN|Unacceptable TLS certificate/);
+      await navigate(engine, "https://localhost:19445/", "restricted-expired", false,
+        /ERR_CERT_DATE_INVALID|SEC_ERROR_EXPIRED_CERTIFICATE|Unacceptable TLS certificate/);
+      console.log(engine.name(), "rejected wrong host and expired leaf");
     }
     console.log(engine.name(), phase, "passed");
   }

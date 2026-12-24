@@ -1,6 +1,6 @@
 # 3.2a browser hardening plan
 
-The [3.2a.1 local HTTPS implementation](../development-https.md) follows 3.2b. The application policy is implemented in 3.2a.2. The remaining checkpoint requires separate approval. The [browser gates](threat-model.md#mandatory-before-33) remain mandatory before 3.3.
+The [3.2a.1 local HTTPS implementation](../development-https.md) follows 3.2b. The application policy is implemented in 3.2a.2. The [3.2a.3 security tests](#security-tests-32a3) exercise the current account application. The [browser gates](threat-model.md#mandatory-before-33) remain mandatory before 3.3.
 
 ## First review — prove trust in CI
 
@@ -62,8 +62,25 @@ Fast Refresh evaluates modules, injects style elements and assigns development c
 
 The [live edit proof](../../infrastructure/tls/test/hmr.cjs) opens three browsers on HTTPS, edits one temporary source copy, checks for WSS frames, the changed heading and surviving window state, and rejects CSP violations, page errors and cross-origin access. The [production suite](../../frontend/e2e/security.spec.ts) separately checks every current page for forbidden CSP keywords, requires Trusted Types enforcement and checks the gateway denial.
 
-## Remaining reviews and exit criteria
+## Security tests (3.2a.3)
 
-Future review still needs browser history after logout, cache and worker lifecycle boundaries and the remaining [header and lifecycle requirements](threat-model.md#mandatory-before-33). Require actual browser evidence and the complete regression suite. No persistent messaging keys or product messaging features in this checkpoint.
+Run `.\test.ps1` or `./test.sh` in the repository root. The [account boundary tests](../../frontend/e2e/boundaries.spec.ts) and [policy tests](../../frontend/e2e/security.spec.ts) use the production frontend build, disposable accounts and certificate-verified HTTPS in Chromium, Firefox and WebKit. The separate [trust proof](../../infrastructure/tls/test/proof.sh) uses isolated browser trust stores. No application key material is needed.
 
-Require clean-clone setup, renewal, uninstall, declined prompts and unattended failure tests across supported platforms before acceptance.
+| Threat | Evidence required by the tests |
+| --- | --- |
+| Wrong server identity or expired leaf | The same DNS-only certificate works at localhost and fails at 127.0.0.1. An expired localhost leaf fails. Neither rejected connection may reach HTTP. Existing trust removal and restricted SAN controls still run. |
+| Stored markup becomes active | Save markup as a display name, bio and device label. Reload the profile, search from a different account and open the public profile. Require literal text and no injected element or executable link. |
+| Script policy bypass or persistent worker | Check the real default Trusted Types policy where supported, including a permitted detached local chunk URL and refused HTML, script text, other URLs and new policies. Require service worker registration on a separate HTTPS control origin, then a policy-specific rejection on the application origin. |
+| Credential disclosure or cross-origin rotation | Check the host-only Secure, HttpOnly, Strict refresh cookie, refusal of wrong-origin and missing-CSRF refreshes, successful rotation and logout deletion. Inspect authenticated response caching, nonce freshness, request destinations, current history state, browser console and page errors. Compare secrets in memory and report boolean results. |
+| Private data reappears after logout or account switch | Leave a profile, change sessions in another tab, then use Back and Forward. Check the displayed identity and observe the old document at pageshow if restored. Inspect session storage, local storage, IndexedDB, Cache Storage and worker registrations. |
+| Storage cannot commit a pending operation | Simulate a quota error on the pending refresh write. Require no API dispatch, no unlocked session and the prior committed coordination state. Existing tests cover unavailable storage, interrupted refresh, concurrent tabs and delayed responses. |
+| Request or profile data logged | Store a synthetic canary and check browser diagnostics, request URLs and the gateway, web and API container logs. Require a known API route in the captured logs as a positive control. Never print the collected logs. |
+
+### Storage boundary and open work
+
+An unlocked active session can read its profile and use its in-memory access token. Local storage retains an installation ID and coordination metadata. IndexedDB stores the matching coordination record. Logout removes the refresh cookie but retains the installation ID and a signed-out generation. These records must never contain messaging keys or decrypted history.
+
+- Back and Forward exercise real navigation. Engines choose whether to use BFCache. This does not prove that every native browser restores a frozen document or that a compositor never shows a stale frame. Empty Cache Storage and no registrations apply to fresh test profiles. CSP cannot prevent arbitrary trusted code from calling the Cache API.
+- The quota failure is injected. Physical disk exhaustion, browser eviction, hostile extensions, prior worker compromise and device forensics remain outside the tests. The canary covers the observed paths, not external telemetry, backups, crash dumps or future message bodies.
+- Native Windows trust installation, removal and browser trust remain untested. Clean-machine host trust, declined prompts, unattended setup, renewal and removal need platform testing across Windows, macOS and Linux. Production TLS redirects, HSTS rollout, WSS, release provenance and dependency review still require deployment evidence.
+- Keep the MLS prototype ephemeral. Before any persistent key work, review export requirements, account/device/version partitioning, atomic single-writer updates, crash recovery, rollback detection, loss and wipe rules. Approval for 3.3 is separate.

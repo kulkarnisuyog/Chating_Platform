@@ -34,3 +34,8 @@ compose_test run -T --rm --no-deps api
 compose_test run -T --rm --no-deps web sh -c 'npm test && npm run typecheck'
 compose_test up -d --wait browser-web
 compose_test run -T --rm --no-deps browsers
+# Never echo the collected logs, including on a failed assertion.
+logs=$(compose_test logs --no-color browser-api browser-web gateway)
+case "$logs" in *'/api/v1/users/me'*) ;; *) echo 'Missing API log control' >&2; exit 1 ;; esac
+case "$logs" in *FrapeBoundaryCanary*) echo 'Profile data reached service logs' >&2; exit 1 ;; esac
+echo 'Service log privacy check passed'

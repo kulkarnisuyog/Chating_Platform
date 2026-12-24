@@ -44,7 +44,7 @@ Coverage in 3.2 was partial. Both clients shared one implementation. The subsequ
 
 ## 3.2a HTTPS acceptance criteria
 
-This is a future checkpoint after 3.2b. Start with the [three-browser trust proof](browser-hardening-plan.md). No developer TLS or application policy changes ship with either experiment.
+The [browser hardening plan and security tests](browser-hardening-plan.md#security-tests-32a3) track the evidence and remaining gaps after 3.2b. The prototype still uses temporary keys only.
 
 1. Automate local HTTPS or publish tested, copyable setup and removal instructions for Windows PowerShell 5.1 and 7, macOS and Linux. Preserve the Git and Docker workflow, existing environment files and volumes. Document any host trust prompts, paths by platform, port conflicts and browser-specific trust stores.
 2. Generate a per-developer local CA and a short-lived server certificate with the documented localhost DNS and loopback IP subject alternative names. Keep the CA private key outside the repository, images and containers. Mount only the server certificate and protected server key read-only into Nginx. Trust only the local public CA on the intended machine. Document expiry checks, renewal and removal of that specific trust entry.

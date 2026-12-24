@@ -21,6 +21,37 @@ for ca in restricted control; do
             mv leaf.key "$id.key"
             mv leaf.crt "$id.crt"
         done
+        if [ "$ca" = restricted ]; then
+            # Reuse the known-good test key. Only the time interval or host
+            # differs. This test-only CA database lives on the proof tmpfs.
+            openssl req -new -key good.key -out proof.csr -subj /CN=localhost
+            touch index
+            echo 1000 > serial
+            cat > proof.cnf <<'EOF'
+[ca]
+default_ca = proof
+[proof]
+database = index
+serial = serial
+new_certs_dir = .
+certificate = issuer.crt
+private_key = issuer.key
+default_md = sha256
+policy = subject
+[subject]
+commonName = supplied
+[server]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+EOF
+            openssl ca -batch -notext -config proof.cnf -extensions server -in proof.csr \
+                -startdate 20200101000000Z -enddate 20200102000000Z -out expired.crt
+            openssl x509 -req -in proof.csr -CA issuer.crt -CAkey issuer.key \
+                -days 30 -extfile proof.cnf -extensions server -out hostname.crt
+            openssl verify -CAfile root.crt -untrusted issuer.crt -verify_hostname localhost hostname.crt
+        fi
         install -m 644 root.crt "/tmp/$ca.crt"
     )
 done
@@ -34,7 +65,7 @@ browser() {
     : > /work/requests
     runuser -u pwuser -- env HOME=/home/pwuser TMPDIR=/tmp node /tool/test/browser.cjs "$1"
     if [ "$1" != trusted ]; then test ! -s /work/requests; fi
-    if grep -E '^restricted-(dns|sub|ipv4|ipv6)$' /work/requests; then exit 1; fi
+    if grep -E '^restricted-(dns|sub|ipv4|ipv6|expired)$|^restricted-hostname-ip$' /work/requests; then exit 1; fi
 }
 browser untrusted
 for ca in restricted control; do

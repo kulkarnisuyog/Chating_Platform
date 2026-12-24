@@ -80,6 +80,8 @@ The test scripts build an isolated stack with temporary PostgreSQL and Redis sto
 
 Verification runs certificate-verified HTTPS checks from the API container. It checks the web page and request IDs and expects readiness through Nginx to go from 200 to 503 and back to 200 while liveness stays at 200. On a failed check it exits nonzero and attempts to restore Redis. If Docker was interrupted, rerun setup.
 
+The [3.2a.3 security checks](docs/security/browser-hardening-plan.md#security-tests-32a3) run with the regular test suite. They cover authenticated navigation, stored markup, logout and account changes, browser storage, service workers, certificate rejection and log privacy.
+
 ## Ports and separate checkouts
 
 Edit these settings in `.env` and rerun setup. Ports bind to localhost. Redis stays private to Compose.

@@ -31,6 +31,11 @@ try {
         Invoke-RelayTestCompose run -T --rm --no-deps web sh -c 'npm test && npm run typecheck'
         Invoke-RelayTestCompose up -d --wait browser-web
         Invoke-RelayTestCompose run -T --rm --no-deps browsers
+        # Keep raw logs out of the terminal and CI artifacts, even on failure.
+        $logs = Invoke-RelayTestCompose logs --no-color browser-api browser-web gateway
+        if (!($logs -match '/api/v1/users/me')) { throw 'Missing API log control' }
+        if ($logs -match 'FrapeBoundaryCanary') { throw 'Profile data reached service logs' }
+        Write-Output 'Service log privacy check passed'
     } finally {
         Invoke-RelayTestCompose down
     }

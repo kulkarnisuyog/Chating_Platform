@@ -1,6 +1,63 @@
 import { expect, test } from "@playwright/test";
 
 const other = "https://127.0.0.1:8443";
+
+test("real application policy denies service workers before installation", async ({ page }) => {
+  await page.goto(other + "/control");
+  expect(await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.register("/worker-proof.js", { scope: "/proof/" });
+    return registration.unregister();
+  })).toBe(true);
+
+  await page.goto("/login");
+  await expect(page.getByLabel("Phone number")).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const violations: string[] = [];
+    Reflect.set(window, "workerViolations", violations);
+    document.addEventListener("securitypolicyviolation", e => violations.push(e.effectiveDirective));
+    try {
+      await navigator.serviceWorker.register("/worker-proof.js", { scope: "/proof/" });
+      return "allowed";
+    } catch (error) {
+      // The application's default Trusted Types policy can reject the sink
+      // before worker-src runs. A network error or 404 never counts as proof.
+      return error instanceof TypeError && error.message === "Only local application chunks are allowed"
+        ? "trusted-types" : "rejected";
+    }
+  });
+  expect(result).not.toBe("allowed");
+  if (result !== "trusted-types") {
+    await expect.poll(() => page.evaluate(() =>
+      (Reflect.get(window, "workerViolations") as string[]).some(d =>
+        d === "worker-src" || d === "require-trusted-types-for"))).toBe(true);
+  }
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+});
+
+test("the installed Trusted Types policy only accepts local chunk script URLs", async ({ page, browserName }) => {
+  await page.goto("/login");
+  await expect(page.getByLabel("Phone number")).toBeVisible();
+  const checks = await page.evaluate(() => {
+    const tt = Reflect.get(window, "trustedTypes");
+    if (!tt) return null;
+    const script = document.createElement("script");
+    const allowed = "/_next/static/chunks/local_1.js";
+    script.src = allowed;
+    const blocked = (write: () => void) => {
+      try { write(); return false; } catch (error) { return error instanceof TypeError; }
+    };
+    return {
+      local: script.getAttribute("src") === allowed,
+      urls: ["https://127.0.0.1:8443/script.js", "/api/example.js", allowed + "?v=1"].every(
+        value => blocked(() => { script.src = value; })),
+      html: blocked(() => { document.createElement("div").innerHTML = "<b>text</b>"; }),
+      code: blocked(() => { script.text = "void 0"; }),
+      extraPolicy: blocked(() => tt.createPolicy("unapproved", {})),
+    };
+  });
+  if (browserName === "chromium") expect(checks).not.toBeNull();
+  if (checks) expect(checks).toEqual({ local: true, urls: true, html: true, code: true, extraPolicy: true });
+});
 test("production excludes development CSP permissions and the HMR endpoint", async ({ request }) => {
   for (const path of [
     "/", "/status", "/login", "/onboarding", "/profile", "/search", "/session",
