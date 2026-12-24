@@ -24,7 +24,8 @@ jobs:
             -v "$PWD/infrastructure/tls:/tool:ro" --entrypoint sh "$(cat infrastructure/tls/image)" /tool/test/lifecycle.sh
       - name: Check missing and invalid TLS mounts
         run: pwsh -NoProfile -File infrastructure/tls/test/mounts.ps1
-      - run: ./setup.sh --isolated
+      - name: Start from an absent TLS directory
+        run: sh infrastructure/tls/test/fresh-setup.sh
       - run: ./test.sh
       - name: Prove Fast Refresh over HTTPS in three browsers
         run: ./test.sh --hmr

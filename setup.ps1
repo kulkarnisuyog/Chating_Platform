@@ -39,17 +39,18 @@ try {
     if (Test-Path -LiteralPath .env.development) {
         $options = @('--env-file', '.env.development', '--env-file', '.env')
     }
-    $config = docker compose @options config --no-env-resolution --format json | Out-String | ConvertFrom-Json
+    # Compose 2.38.2 opens required service env files during config, too.
+    if ($Isolated) {
+        & "$PSScriptRoot/certificates.ps1" isolated
+    } else {
+        & "$PSScriptRoot/certificates.ps1" setup
+    }
+    $config = docker compose @options config --format json | Out-String | ConvertFrom-Json
     if ($LASTEXITCODE) { throw 'Invalid Compose configuration.' }
     $port = $config.services.nginx.ports[0].published
     $docs = $config.services.nginx.ports[1].published
     if ($config.services.api.environment.WEB_ORIGIN -cne "https://localhost:$port") {
         throw 'Remove the local WEB_ORIGIN override or use https://localhost:<WEB_HOST_PORT>.'
-    }
-    if ($Isolated) {
-        & "$PSScriptRoot/certificates.ps1" isolated
-    } else {
-        & "$PSScriptRoot/certificates.ps1" setup
     }
     $tls = if ($env:FRAPE_TLS_DIR) { $env:FRAPE_TLS_DIR } else { Join-Path $HOME '.frape/tls' }
     $previousChain = $env:FRAPE_CHAIN_ID
