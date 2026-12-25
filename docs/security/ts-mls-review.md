@@ -34,3 +34,15 @@ The external cases differ in the resulting group size. The ordinary join is a po
 Both old-version failures occurred at the independent sender-side check for use of fresh path output under [RFC 9420 §12.4.1](https://www.rfc-editor.org/rfc/rfc9420.html#section-12.4.1). The observer forwards provider calls unchanged, using object identity and the public label. It never exports secret bytes. Reassess this implementation-specific check if a provider starts copying buffers. A stale client rejecting a frame by itself would miss the regression.
 
 These are implementation and interoperability checks with ephemeral synthetic clients. They do not prove secrecy against arbitrary modified clients or constitute a security audit. No persistent keys, real device bindings, server changes or chat features are authorized by this checkpoint.
+
+## Independent review scope
+
+Resistance to a modified removed client is **unverified**. Require independent review of post-removal confidentiality for both singleton removal and external resynchronization, including a former member that retains prior state and disregards normal client checks. Review the pinned provider and Frap-E integration together. Keep this open even when the conformance tests pass.
+
+## 3.3b serialization gate — open
+
+Before attempting persistence, an offline Node 24 probe in the prototype build image compared synthetic suite 1 states using `encode(clientStateEncoder, state)`, `decode(clientStateDecoder, bytes)` and strict deep equality. The initial group, add Commit, join, two sends, out-of-order receipt and subsequent receipt of the skipped message matched. The probe continued with the original state at each step. It did not test a resumed conversation.
+
+After the recipient created an update Commit, the live `ratchetTree[2].leaf` had `groupId` and `leafIndex` properties absent from the decoded leaf. Re-encoding the decoded state still produced identical bytes. The [pinned leaf definitions](https://github.com/LukaJCB/ts-mls/blob/v2.0.1/src/leafNode.ts) distinguish the signing context from the encoded leaf. This is a runtime shape difference. The test did not establish loss of private material or a protocol defect. Independently, clearing the encoded buffer changed the decoded state in the successful comparisons, so buffer ownership and safe disposal also need review.
+
+No storage implementation was enabled. A successful byte comparison alone is insufficient evidence of restoration. Browser restart, message key and nonce continuity, account and device binding, and tamper rejection remain unverified. Same-origin injected script could read plaintext in memory, invoke cryptographic operations using accessible non-exportable keys, or alter or delete stored records. Local encryption alone cannot isolate secrets from a compromised application origin.
