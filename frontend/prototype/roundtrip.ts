@@ -3,7 +3,7 @@ import {
 } from "ts-mls";
 
 // Inspect backing stores only. Never send field contents to the test runner.
-function buffers(value: unknown, found = new Set<ArrayBufferLike>()) {
+export function buffers(value: unknown, found = new Set<ArrayBufferLike>()) {
   if (ArrayBuffer.isView(value)) found.add(value.buffer);
   else if (value instanceof Map) {
     for (const [key, item] of value) {

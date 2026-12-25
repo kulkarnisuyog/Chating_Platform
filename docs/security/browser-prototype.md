@@ -1,5 +1,7 @@
 # Frap-E browser MLS experiment (3.2)
 
+This page describes the original in-memory tests. The same test command now also runs the [3.3b synthetic storage experiment](synthetic-storage.md) in separate browser profiles. Only that experiment uses IndexedDB for MLS state.
+
 The experiment demonstrates a two-way exchange between two synthetic clients in one browser context. There is no messaging endpoint, account binding, relay or persistent chat. Frap-E still supports accounts and sessions only.
 
 ## Run the experiment

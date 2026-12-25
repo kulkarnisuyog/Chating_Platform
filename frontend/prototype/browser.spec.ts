@@ -1,4 +1,7 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
@@ -50,6 +53,7 @@ type Peer = { call: Call; close(): Promise<void> };
 declare global {
   interface Window {
     startBrowserPeer(name: string): Promise<Call>;
+    startStoredPeer(group: string): Promise<Call>;
     invoke: Call;
   }
 }
@@ -144,6 +148,145 @@ for (const mode of ["direct", "detached"]) {
       }
     });
   }
+}
+
+async function stored(page: Page, group = ""): Promise<Call> {
+  await page.evaluate(async id => { window.invoke = await window.startStoredPeer(id); }, group);
+  return (command, frame) => page.evaluate(
+    ([op, input]) => window.invoke(op, input), [command, frame ?? ""] as const);
+}
+
+test("stored MLS reload and process restart", async ({ playwright, browserName }) => {
+  const profile = await mkdtemp(join(tmpdir(), "frape-mls-"));
+  const peer = rustPeer("alice");
+  const alice = peer.call;
+  let context: BrowserContext | undefined;
+  async function launch() {
+    context = await playwright[browserName].launchPersistentContext(profile);
+    const { origin, unexpected } = await serveProbe(context);
+    const page = await context.newPage();
+    await page.goto(origin);
+    return { page, unexpected, context };
+  }
+  async function exercise(bob: Call) {
+    expect(await bob("check")).toBe("ok");
+    await exchange(bob, alice);
+    await exchange(alice, bob);
+    expect(await alice("apply", await bob("update"))).toBe("ok");
+    await exchange(alice, bob);
+    await exchange(bob, alice);
+  }
+  try {
+    const first = await launch();
+    const initial = await stored(first.page);
+    await add(alice, initial);
+    const group = await initial("group");
+    expect(group).toMatch(/^[0-9a-f]+$/);
+    await exchange(initial, alice);
+    await exchange(alice, initial);
+    await first.page.reload();
+    await exercise(await stored(first.page, group));
+    expect(first.unexpected).toEqual([]);
+    await first.context.close();
+    const second = await launch();
+    const resumed = await stored(second.page, group);
+    await exercise(resumed);
+    // 12 private frames (content + sender data), 23 state writes, 2 GroupInfo encryptions.
+    expect(await resumed("audit")).toBe("24/23/group-info=2");
+    expect(second.unexpected).toEqual([]);
+  } finally {
+    await context?.close();
+    await peer.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+async function withRecord(context: BrowserContext, page: Page,
+                          run: (bob: Call, alice: Call, restore: () => Promise<Call>) => Promise<void>) {
+  const { origin, unexpected } = await serveProbe(context);
+  const peer = rustPeer("alice");
+  try {
+    await page.goto(origin);
+    const bob = await stored(page);
+    await add(peer.call, bob);
+    const group = await bob("group");
+    await run(bob, peer.call, async () => {
+      await page.reload();
+      return stored(page, group);
+    });
+    expect(unexpected).toEqual([]);
+  } finally {
+    await peer.close();
+  }
+}
+
+test("stored MLS binding and key protection", async ({ context, page }) => {
+  await withRecord(context, page, async (bob, alice) => {
+    expect(await bob("export")).toBe("blocked InvalidAccessError");
+    for (const field of ["account", "device", "group"])
+      expect(await bob("text:" + field)).toBe("blocked OperationError");
+    expect(await bob("audit")).toBe("0/1");
+    await exchange(bob, alice);
+    await page.evaluate(() => {
+      Object.defineProperty(window, "indexedDB", {
+        get() { throw new DOMException("Unavailable", "SecurityError"); },
+      });
+    });
+    expect(await bob("text")).toBe("blocked SecurityError");
+  });
+});
+
+for (const [command, result] of [
+  ["mutate:version", "OperationError"], ["mutate:sealed", "OperationError"],
+  ["mutate:iv", "OperationError"], ["erase:key", "missing key"], ["erase:state", "missing state"],
+]) {
+  test("stored MLS rejects " + command, async ({ context, page }) => {
+    await withRecord(context, page, async (bob, _, restore) => {
+      expect(await bob(command)).toBe("ok");
+      const resumed = await restore();
+      expect(await resumed("text")).toBe("blocked " + result);
+      expect(await resumed("audit")).toBe("0/1");
+    });
+  });
+}
+
+for (const [fault, reason, observed] of [
+  ["before", "before", "0/1"], ["reserved", "reserved", "0/1"],
+  ["encrypted", "encrypted", "2/1"], ["abort", "aborted", "2/2"],
+  ["quota", "QuotaExceededError", "2/2"], ["committed", "committed", "2/2"],
+]) {
+  test("stored MLS interruption " + fault, async ({ context, page }) => {
+    await withRecord(context, page, async (bob, alice, restore) => {
+      expect(await bob("text:" + fault)).toBe("blocked " + reason);
+      const resumed = await restore();
+      expect(await resumed("audit")).toBe(observed);
+      if (fault === "before" || fault === "committed") {
+        await exchange(resumed, alice);
+        expect(await resumed("audit")).toBe(fault === "before" ? "4/3" : "6/4");
+      } else {
+        expect(await resumed("text")).toBe("blocked pending");
+        expect(await resumed("audit")).toBe(observed);
+      }
+    });
+  });
+}
+
+for (const point of ["before", "after"]) {
+  test("stored MLS navigate " + point + " write", async ({ context, page }) => {
+    await withRecord(context, page, async (bob, alice, restore) => {
+      const released = bob("text:pause-" + point + "-write").then(() => true, () => false);
+      await expect(page).toHaveTitle("transition suspended");
+      const resumed = await restore();
+      expect(await released).toBe(false);
+      if (point === "before") {
+        expect(await resumed("text")).toBe("blocked pending");
+        expect(await resumed("audit")).toBe("2/1");
+      } else {
+        await exchange(resumed, alice);
+        expect(await resumed("audit")).toBe("6/4");
+      }
+    });
+  });
 }
 
 for (const creator of ["OpenMLS", "ts-mls"]) {

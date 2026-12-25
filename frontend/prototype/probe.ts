@@ -3,6 +3,7 @@ import { Rejected, type TemporaryClient } from "./client";
 import { checkVectors } from "./vectors";
 import { startBrowserPeer } from "./interop";
 import { singleton } from "./singleton";
+import { startStoredPeer } from "./storedPeer";
 
 async function mustReject(operation: () => Promise<unknown>) {
   try {
@@ -70,6 +71,7 @@ async function exchange(scenario: string) {
 }
 
 Object.assign(window, {
+  startStoredPeer,
   startBrowserPeer,
   async runFrapEProbe(scenario: string) {
     if (scenario.startsWith("singleton ")) return singleton(scenario);

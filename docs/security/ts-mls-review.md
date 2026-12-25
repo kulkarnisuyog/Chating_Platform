@@ -49,6 +49,8 @@ No storage implementation was enabled. A successful byte comparison alone is ins
 
 ## 3.3b investigation decision
 
+The subsequent [encrypted storage experiment](synthetic-storage.md) covers reload, process restart and interrupted writes for synthetic single-writer clients.
+
 **Go for the pinned codec on the tested in-memory paths.** Use its output unchanged. Keep persistence gated on separate approval and tests. Repeat this review on a codec upgrade.
 
 ### Why the two properties disappear

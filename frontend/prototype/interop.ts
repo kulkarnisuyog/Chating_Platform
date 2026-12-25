@@ -2,8 +2,8 @@ import { temporaryClient } from "./adapter";
 import { Rejected } from "./client";
 
 // The test bridge exchanges hex-encoded MLS frames and fixed status strings only.
-const hex = (data: Uint8Array) => Array.from(data, n => n.toString(16).padStart(2, "0")).join("");
-const payload = new TextEncoder().encode("Frap-E 👋 नमस्ते");
+export const hex = (data: Uint8Array) => Array.from(data, n => n.toString(16).padStart(2, "0")).join("");
+export const payload = new TextEncoder().encode("Frap-E 👋 नमस्ते");
 
 export async function startBrowserPeer(identity: string) {
   const peer = await temporaryClient(identity);
