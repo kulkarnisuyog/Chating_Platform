@@ -99,6 +99,53 @@ async function exchange(from: Call, to: Call) {
   expect(await to("readBinary", await from("binary"))).toBe("ok");
 }
 
+for (const mode of ["direct", "detached"]) {
+  for (const timing of ["immediate", "skipped"]) {
+    test(`resume after update Commit ${timing} ${mode}`, async ({ context }) => {
+      const { origin, unexpected } = await serveProbe(context);
+      const browser = await browserPeer(context, origin, "bob");
+      const creator = rustPeer("alice");
+      const joiner = rustPeer("third");
+      const { call: bob } = browser;
+      const { call: alice } = creator;
+      const { call: third } = joiner;
+      try {
+        await add(alice, bob);
+        expect(await alice("apply", await bob("update"))).toBe("ok");
+        if (timing === "immediate") {
+          expect(await bob(mode)).toBe("ok");
+        } else {
+          // Leave both an advanced send ratchet and a skipped receive generation.
+          await exchange(bob, alice);
+          const skipped = await alice("text");
+          const seen = await alice("binary");
+          expect(await bob("readBinary", seen)).toBe("ok");
+          expect(await bob(mode)).toBe("ok");
+          expect(await bob("readText", skipped)).toBe("ok");
+          expect(await bob("reject", seen)).toBe("rejected");
+        }
+        await exchange(bob, alice);
+        await exchange(alice, bob);
+        expect(await alice("apply", await bob("update"))).toBe("ok");
+        await exchange(alice, bob);
+        // Exercise both creating an addition and processing a peer's addition.
+        if (timing === "immediate") expect(await alice("apply", await add(bob, third))).toBe("ok");
+        else expect(await bob("apply", await add(alice, third))).toBe("ok");
+        await exchange(bob, third);
+        await exchange(third, bob);
+        expect(await alice("apply", await bob("remove"))).toBe("ok");
+        const frame = await bob("text");
+        expect(await third("reject", frame)).toBe("rejected");
+        expect(await alice("readText", frame)).toBe("ok");
+        await exchange(alice, bob);
+        expect(unexpected).toEqual([]);
+      } finally {
+        await Promise.all([browser.close(), creator.close(), joiner.close()]);
+      }
+    });
+  }
+}
+
 for (const creator of ["OpenMLS", "ts-mls"]) {
   test("interop creator " + creator, async ({ context }) => {
     const { origin, unexpected } = await serveProbe(context);

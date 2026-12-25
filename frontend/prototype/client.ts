@@ -4,6 +4,8 @@ export interface TemporaryClient {
   invite(recipient: Uint8Array): Promise<Uint8Array>;
   add(recipient: Uint8Array): Promise<{commit: Uint8Array; welcome: Uint8Array}>;
   remove(index: number): Promise<Uint8Array>;
+  update(): Promise<Uint8Array>;
+  resume(mode: "direct" | "detached"): void;
   apply(commit: Uint8Array): Promise<void>;
   join(welcome: Uint8Array): Promise<void>;
   send(plaintext: Uint8Array): Promise<Uint8Array>;

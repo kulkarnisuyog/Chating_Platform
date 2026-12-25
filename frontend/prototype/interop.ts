@@ -18,6 +18,9 @@ export async function startBrowserPeer(identity: string) {
       }
       case "join": await peer.join(bytes); break;
       case "apply": await peer.apply(bytes); break;
+      case "update": return hex(await peer.update());
+      case "direct":
+      case "detached": peer.resume(command); break;
       case "remove": return hex(await peer.remove(2));
       case "text": return hex(await peer.send(payload));
       case "binary": return hex(await peer.send(Uint8Array.of(0, 255, 128, 0, 42)));

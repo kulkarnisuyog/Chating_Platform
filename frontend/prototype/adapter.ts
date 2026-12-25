@@ -7,6 +7,7 @@ import {
   CryptoError, CryptoVerificationError, ValidationError, defaultProposalTypes,
 } from "ts-mls";
 import { type ClientFactory, type TemporaryClient, Rejected } from "./client";
+import { roundTrip } from "./roundtrip";
 
 export const suite = () => getCiphersuiteImpl("MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519");
 
@@ -28,6 +29,7 @@ export const temporaryClient: ClientFactory = async identity => {
     credential: { credentialType: defaultCredentialTypes.basic, identity: new TextEncoder().encode(identity) },
   });
   let state: ClientState | undefined;
+  const allocations: Uint8Array[] = [];
   let disposed = false;
 
   function advance(result: { newState: ClientState; consumed: Uint8Array[] }) {
@@ -62,6 +64,16 @@ export const temporaryClient: ClientFactory = async identity => {
         commit: encode(mlsMessageEncoder, commit.commit),
         welcome: encode(mlsMessageEncoder, commit.welcome),
       };
+    },
+    async update() {
+      if (!state) throw new Error("No active group");
+      const change = await createCommit({ context, state });
+      advance(change);
+      return encode(mlsMessageEncoder, change.commit);
+    },
+    resume(mode) {
+      if (!state) throw new Error("No active group");
+      state = roundTrip(state, mode, allocations);
     },
     async remove(index) {
       if (!state) throw new Error("No active group");
@@ -124,6 +136,7 @@ export const temporaryClient: ClientFactory = async identity => {
     dispose() {
       disposed = true;
       state = undefined;
+      allocations.forEach(zeroOutUint8Array);
       Object.values(privatePackage).forEach(zeroOutUint8Array);
     },
   };
