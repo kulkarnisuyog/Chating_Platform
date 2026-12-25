@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@noble/hashes": "2.4.0",
-    "ts-mls": "2.0.0"
+    "@noble/hashes": "2.5.1",
+    "ts-mls": "2.0.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

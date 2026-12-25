@@ -115,7 +115,7 @@ export const temporaryClient: ClientFactory = async identity => {
         advance(incoming);
         return incoming.message;
       } catch (error) {
-        // ts-mls 2.0.0 reports an authenticated decryption failure as CryptoError.
+        // The pinned provider reports an authenticated decryption failure as CryptoError.
         if (error instanceof CryptoError && error.message === "AEAD decrypt failed") throw new Rejected();
         if (error instanceof ValidationError || error instanceof CryptoVerificationError) throw new Rejected();
         throw error;

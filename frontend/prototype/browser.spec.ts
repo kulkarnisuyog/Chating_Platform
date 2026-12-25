@@ -23,7 +23,10 @@ async function serveProbe(context: BrowserContext) {
     return { origin, unexpected };
 }
 
-for (const scenario of ["vectors", "exchange", "wrong recipient", "malformed", "tamper", "replay"]) {
+for (const scenario of [
+  "vectors", "exchange", "wrong recipient", "malformed", "tamper", "replay",
+  "singleton removal", "singleton external resync", "singleton external join",
+]) {
   test("ephemeral MLS " + scenario, async ({ context, page }) => {
     const { origin, unexpected } = await serveProbe(context);
     await page.goto(origin);

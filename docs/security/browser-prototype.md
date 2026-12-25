@@ -21,12 +21,12 @@ The normal frontend Docker context excludes the whole prototype. Only [Dockerfil
 
 ## Dependency review
 
-[ts-mls](https://github.com/LukaJCB/ts-mls) 2.0.0 is the exact npm version evaluated here. The [separate lockfile](../../frontend/prototype/package-lock.json) records registry URLs and SHA-512 integrity values for all 54 resolved packages, including platform alternatives. This updates the candidate snapshot in the 3.1 decision. Upstream still cautions that the library has no formal audit. The prototype uses its unsafe test authentication service. A malicious directory could substitute keys. No human identity or device ownership is verified.
+[ts-mls](https://github.com/LukaJCB/ts-mls) is pinned to 2.0.1 following the [3.3a advisory review](ts-mls-review.md). The [separate lockfile](../../frontend/prototype/package-lock.json) records registry URLs and SHA-512 integrity values for all 54 resolved packages, including platform alternatives. This updates the candidate snapshot in the 3.1 decision. Upstream still cautions that the library has no formal audit. The prototype uses its unsafe test authentication service. A malicious directory could substitute keys. No human identity or device ownership is verified.
 
 | Packages | Licence | Role |
 | --- | --- | --- |
-| ts-mls 2.0.0, @hpke/core 1.10.1, @hpke/common 1.13.0 | MIT | MLS and HPKE |
-| @noble/ciphers 2.4.0, @noble/hashes 2.4.0 | MIT | Peer dependencies. The browser bundler needs the hash imports even though npm marks that peer optional. |
+| ts-mls 2.0.1, @hpke/core 1.10.1, @hpke/common 1.13.0 | MIT | MLS and HPKE |
+| @noble/ciphers 2.5.0, @noble/hashes 2.5.1 | MIT | Peer dependencies. The browser bundler needs the hash imports even though npm marks that peer optional. |
 | esbuild 0.28.2 and platform binaries | MIT | Browser bundling |
 | TypeScript 7.1.2 and platform binaries | Apache-2.0 | Build-time type checking |
 
