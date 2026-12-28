@@ -38,7 +38,9 @@ services:
     image: relay-web-tests
     volumes: ["./backend/tests/registration.json:/srv/registration.json:ro"]
   browser-api:
-    build: ./backend
+    build:
+      context: ./backend
+      target: test
     environment:
       APP_ENV: development
       OTP_PROVIDER: mock
@@ -49,10 +51,10 @@ services:
       POSTGRES_HOST: test-db
       REDIS_HOST: test-cache
       POSTGRES_PASSWORD: ${RELAY_TEST_PASSWORD:?Run the test script}
-    command: ["sh", "-ec", "export OTP_SECRET=$$(cat /proc/sys/kernel/random/uuid) JWT_SIGNING_SECRET=$$(cat /proc/sys/kernel/random/uuid); alembic upgrade head; exec python -m app.main"]
+    command: ["sh", "-ec", "export OTP_SECRET=$$(cat /proc/sys/kernel/random/uuid) JWT_SIGNING_SECRET=$$(cat /proc/sys/kernel/random/uuid); alembic upgrade head; exec env PYTHONPATH=/srv/tests python -m checkpoints.browser"]
     depends_on:
       gateway-tls: {condition: service_healthy}
-    volumes: ["test-socket:/run/relay", "test-public:/run/frape-ca:ro"]
+    volumes: ["test-socket:/run/relay", "test-public:/run/frape-ca:ro", "test-faults:/faults:ro"]
     healthcheck:
       test: ["CMD", "python", "check_health.py", "socket"]
       interval: 2s
@@ -117,13 +119,15 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.browser
     network_mode: service:gateway
-    volumes: ["test-public:/public:ro", "./infrastructure/tls:/tool:ro"]
+    volumes: ["test-public:/public:ro", "./infrastructure/tls:/tool:ro", "test-faults:/faults"]
     command: ["sh", "/tool/test/accounts.sh"]
     # No default route on this isolated network. Let Playwright control WebKit offline mode.
     environment:
       GIO_USE_NETWORK_MONITOR: base
     shm_size: 1gb
 volumes:
+  test-faults:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m"}
   test-public:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m"}
   test-server:

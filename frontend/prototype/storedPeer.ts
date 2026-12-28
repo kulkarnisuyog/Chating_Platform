@@ -10,7 +10,7 @@ import { Blocked, keyFor, load, openVault, save, transaction, type Scope } from 
 // Test instrumentation only. Observe both private content and sender data.
 // Compare fingerprints across browser processes without exporting any key bytes.
 // The audit log never controls whether encryption may proceed.
-async function observedContext(db: IDBDatabase): Promise<MlsContext> {
+export async function observedContext(db: IDBDatabase): Promise<MlsContext> {
   const cipherSuite = await suite();
   const { hpke } = cipherSuite;
   const fingerprint = async (bytes: Uint8Array) =>
@@ -24,7 +24,7 @@ async function observedContext(db: IDBDatabase): Promise<MlsContext> {
   return { cipherSuite: { ...cipherSuite, hpke: provider }, authService: unsafeTestingAuthenticationService };
 }
 
-async function audit(db: IDBDatabase) {
+export async function audit(db: IDBDatabase) {
   const entries = await transaction(db, s => s.getAll(), "observations");
   for (const field of ["key", "nonce", "iv"]) {
     const values = entries.map(e => e[field]).filter(Boolean);

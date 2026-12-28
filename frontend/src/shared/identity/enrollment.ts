@@ -9,7 +9,7 @@ type Status = Owner & {
 export type State = "new" | "pending" | "registered" | "blocked";
 export type Access = Owner & { session: string; token: string; check(): void };
 
-function params(r: Pick<Local, "account" | "device" | "identity" | "public_key" | "version" | "iv">) {
+export function params(r: Pick<Local, "account" | "device" | "identity" | "public_key" | "version" | "iv">) {
   return { name: "AES-GCM", iv: r.iv, additionalData: utf8([
     "Frap-E signing key", r.version, r.account, r.device, r.identity, "Ed25519", r.public_key,
   ]) };

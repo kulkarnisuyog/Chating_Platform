@@ -7,9 +7,9 @@ export interface Scope { account: string; device: string; group: string }
 interface RecordData { version: number; iv: Uint8Array<ArrayBuffer>; sealed: ArrayBuffer }
 export class Blocked extends Error {}
 
-export function openVault(): Promise<IDBDatabase> {
+export function openVault(name = "frape-synthetic-only"): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open("frape-synthetic-only", 1);
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore("vault");
       req.result.createObjectStore("observations", { autoIncrement: true });

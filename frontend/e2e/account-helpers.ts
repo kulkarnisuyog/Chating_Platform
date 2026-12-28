@@ -8,7 +8,7 @@ const code = (page: Page) => page.getByLabel("Verification code");
 
 // Separate exchange from the coordination suite. Never recycle numbers after worker replacement.
 let serial = 0;
-const number = () => "+1415555" + (1000 + test.info().workerIndex * 60 + serial++);
+const number = () => "+1415555" + (1000 + test.info().workerIndex * 100 + serial++);
 const nextIssue = new Map<string, number>();
 
 async function issue(page: Page, phone: string) {

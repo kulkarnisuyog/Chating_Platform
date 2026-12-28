@@ -2,8 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
+import { rustPeer } from "./rust-peer";
 
 async function serveProbe(context: BrowserContext) {
     const origin = "https://127.0.0.1:9182";
@@ -70,24 +69,6 @@ async function browserPeer(context: BrowserContext, origin: string, name: string
     async close() {
       await tab.evaluate(() => window.invoke("dispose"));
       await tab.close();
-    },
-  };
-}
-
-function rustPeer(name: string): Peer {
-  const child = spawn("frape-interop", [name], { stdio: ["pipe", "pipe", "inherit"] });
-  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  const exit = new Promise<number | null>(resolve => child.once("exit", resolve));
-  return {
-    async call(command, frame = "") {
-      child.stdin.write(command + " " + frame + "\n");
-      const line = await lines.next();
-      if (line.done) throw new Error("OpenMLS stopped during " + command);
-      return line.value;
-    },
-    async close() {
-      child.stdin.end();
-      if (await exit !== 0) throw new Error("OpenMLS exited unsuccessfully");
     },
   };
 }

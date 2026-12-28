@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "files": ["probe.ts"]
+  "files": ["probe.ts", "coordination.ts"]
 }

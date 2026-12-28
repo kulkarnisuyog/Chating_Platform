@@ -1,4 +1,4 @@
-# Frap-E checkpoint coordination (3.3d.1)
+# Frap-E checkpoint coordination (3.3d.1 and 3.3d.2)
 
 ## Decision before implementation
 
@@ -20,11 +20,11 @@
 | Stale, missing or conflicting state | Inconsistent evidence | Stop. Never restore a consumed parent |
 | Authority unavailable or database behind its fence | Unknown | Freeze. No fallback to database-only checks |
 
-These rules apply to send, receive and Commit transitions. Receipts attest to checkpoint acceptance only. Group ordering and MLS validation are separate. No production messaging, client coordination or simultaneous server/client rollback protection is provided here.
+These rules apply to send, receive and Commit transitions. Receipts attest to checkpoint acceptance only. Group ordering and MLS validation are separate. Client coordination runs only in the isolated tests. Production messaging is disabled. Simultaneous server and client rollback is outside the protection provided here.
 
 ## Test deployment and protocol
 
-Migration `0007` creates empty tables. Only the isolated [pytest application](../../backend/tests/checkpoints/test_protocol.py) mounts the [router](../../backend/tests/checkpoints/protocol.py). Neither the development app nor the production image can enable it with configuration. The test suite requires disposable PostgreSQL and Redis hosts. It reuses the account transaction lock, active session and device checks, registered Ed25519 public key, exact Origin and CSRF checks. The checkpoint protocol does not call Redis.
+Migration `0007` creates empty tables. Only the isolated [pytest application](../../backend/tests/checkpoints/test_protocol.py) and [browser test entry point](../../backend/tests/checkpoints/browser.py) mount the [router](../../backend/tests/checkpoints/protocol.py). Neither the development app nor the production image can enable it with configuration. The test suite requires disposable PostgreSQL and Redis hosts. It reuses the account transaction lock, active session and device checks, registered Ed25519 public key, exact Origin and CSRF checks. The checkpoint protocol does not call Redis.
 
 Routes below are relative to `/api/v1/state-checkpoints`. All mutations are signed POSTs. All responses are non-cacheable.
 
@@ -55,4 +55,26 @@ An [in-memory test witness](../../backend/tests/checkpoints/authority.py) holds 
 
 The tests simulate a database rollback by restoring the affected rows and their earlier fence, and also remove an entire lineage while preserving the witness. This is a model of whole-snapshot rollback under an honest service. It cannot detect arbitrary database edits that preserve the current fence. The witness is disposable, single-process and lacks production durability. Losing both histories or restoring them together is outside the guarantee. A real deployment requires independent durable continuity and recovery procedures before live use.
 
-Run the normal project test script for migration, signature, ownership, races, expiry, receipt, rejection, revocation, outage and rollback cases. Browser locks, real inbound MLS processing, client crash injection and output release remain deferred to separately approved 3.3d.2.
+Run the normal project test script for migration, signature, ownership, races, expiry, receipt, rejection, revocation, outage and rollback cases.
+
+## Synthetic client (3.3d.2)
+
+Run `test.ps1` or `test.sh` with Docker. The [browser cases](../../frontend/e2e/checkpoint.spec.ts) use the isolated HTTPS origin, real OTP test accounts, 3.3c enrollment and synthetic MLS groups with a live OpenMLS peer. The browser runner intercepts a test document and serves the probe with the document's original nonce and security headers. API requests traverse the trusted HTTPS gateway. No test certificate bypass is used. The private scratch volume for outage, expiry and database fault controls has no HTTP control endpoint.
+
+### Signing and locks
+
+The [signer](../../frontend/src/shared/identity/checkpoint.ts) accepts a discriminated checkpoint statement, validates the action and exact fields at runtime and constructs its own domain-separated bytes. It has no arbitrary payload signing interface. It verifies the active account, device and identity and checks the committed auth generation under the authentication lock before unwrapping the signing key.
+
+The [coordinator](../../frontend/prototype/coordination.ts) acquires a per-account, device and opaque state Web Lock. One state ID represents one local group. It rereads committed storage after acquisition. It may then request short authentication locks. Login, refresh and logout never wait for a state lock. Session restoration happens outside the authentication lock used for signing. A separate browser profile has its own locks and must still pass server ownership, generation, revision, commitment and one-time authorization checks.
+
+### Durable transitions
+
+The [journal](../../frontend/prototype/journal.ts) compares an opaque local tag before every replacement in a strict IndexedDB transaction. The encrypted record contains encoded MLS state, received envelope digests and the last output with its operation UUID. The commitment covers digests of the authenticated metadata and ciphertext plus the IV. Authenticated metadata includes format version, account, device, identity, state, witness generation, group and revision. The decoded graph is cloned before clearing the plaintext buffer. Local markers, revisions, IVs, commitments and signed proofs are visible metadata. Keep the synthetic audit store, which tracks equality of keys and nonces, out of production.
+
+Persist an intent before reservation so a lost reply can be reconciled. Only the original successful authorization response can start MLS execution. Status checks never grant permission. A surviving marker against ARMED or BLOCKED cannot restart execution. A confirmed unused reservation can be cancelled. A stale writer or damaged record fails closed.
+
+The encrypted successor and signed finalization are stored together. After interruption, verify the staged record and either submit the saved proof or match its existing receipt. Verify the current head and receipt before claiming output. The test runner receives ciphertext or a fixed receive status, never the decrypted message. A crash after claiming output can lose delivery. Only the exact latest outbound application frame can be requested again by its original operation UUID. Delivery deduplication and durable queues remain outside this experiment.
+
+The tests close real pages while suspended and reopen a browser process with a persistent profile. They also copy closed signed-out profiles to test stale state and a competing login. The session policy revokes the first login when the clone signs back in. The browser test rewinds the mirrored sequence, while the separate API suite restores the full affected database snapshot. None of these tests establishes safety after simultaneous server and client rollback, physical disk loss, hostile same-origin code or compromise of the witness.
+
+The harness processes incoming Commits selected by the test peer and sends outgoing Commits to that peer. It does not implement distributed ordering or competing group histories. Production messaging remains disabled.

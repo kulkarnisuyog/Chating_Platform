@@ -1,6 +1,7 @@
 **
 !package*.json
 !e2e/**
+!src/shared/**
 !playwright.config.ts
 !prototype/package*.json
 !prototype/*.ts
