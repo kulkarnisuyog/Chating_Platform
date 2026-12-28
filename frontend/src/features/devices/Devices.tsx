@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useResource } from "../../shared/api/useResource";
 import { useAccount } from "../../shared/auth/account";
 import { type Access, AccessHeader, date, useAction } from "../../shared/ui/access";
+import DeviceIdentity from "./DeviceIdentity";
 
 type Device = Access & { last_seen_at: string; has_active_session: boolean };
 
@@ -15,6 +16,7 @@ export default function Devices() {
   return <>
     <p className="eyebrow">Account security</p><h1>Devices</h1>
     <p className="intro">Registered devices stay here after logout. Last activity reflects sign-in and session refresh.</p>
+    <DeviceIdentity />
     {error && <p role="alert">{error} <button className="textBtn" onClick={reload}>Retry</button></p>}
     {failure && <p role="alert">{failure}</p>}
     {!data && !error && <p role="status">Loading devices…</p>}

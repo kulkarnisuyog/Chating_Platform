@@ -25,6 +25,7 @@ async def tables():
 def test_fresh_schema_and_phase_one_upgrade():
     config = Config("alembic.ini")
     expected = {"users", "devices", "sessions", "refresh_tokens", "alembic_version"}
+    expected.update({"device_identities", "device_identity_challenges"})
     assert asyncio.run(tables()) == expected
     command.check(config)
     # Only the disposable test database is reachable from this container.

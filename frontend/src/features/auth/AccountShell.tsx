@@ -65,9 +65,10 @@ function Gate({ path, children }: { path: string; children: ReactNode }) {
     if (destination && path !== destination) router.replace(destination);
   }, [destination, path, router]);
 
-  async function leave() {
+  async function leave(forget = false) {
+    if (forget && !confirm("Forget this device? This permanently removes its local identity and revokes the device. Signing in again creates a new device without previous message history.")) return;
     setLeaving(true);
-    try { await client!.logout(); }
+    try { await (forget ? client!.revokeCurrentDevice() : client!.logout()); }
     catch (error) { setNotice(explain(error)); }
     finally { setLeaving(false); }
   }
@@ -90,7 +91,10 @@ function Gate({ path, children }: { path: string; children: ReactNode }) {
           <Icon name={icon}/>{label}
         </Link>)}
       </nav>}
-      {signed ? <button className="textBtn" disabled={leaving} onClick={leave}><Icon name="exit"/>Log out</button> :
+      {signed ? <div className="actions">
+        <button className="textBtn" disabled={leaving} onClick={() => leave()} title="Keep this device's encrypted identity"><Icon name="exit"/>Log out</button>
+        <button className="textBtn" disabled={leaving} onClick={() => leave(true)}>Forget this device</button>
+      </div> :
         <Link className="textBtn" href="/status"><Icon name="pulse"/>System status</Link>}
     </div></header>
     {notice && <div className="notice" role="status">{notice}

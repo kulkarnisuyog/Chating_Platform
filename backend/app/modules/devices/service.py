@@ -6,6 +6,7 @@ from app.db.models import Device
 from app.modules.auth.sessions import Account, utcnow
 from app.modules.devices import repository
 from app.modules.devices.schemas import DeviceInfo
+from app.modules.identities.service import revoke_binding
 
 
 def describe(account: Account, device: Device) -> DeviceInfo:
@@ -42,4 +43,5 @@ async def revoke(account: Account, device_id: UUID):
     ids = [session.id for session, d in account.rows if d.id == device.id]
     await account.repo.revoke(ids, "device_revoked", now)
     device.revoked_at = now
+    await revoke_binding(account.repo.db, device.id, now)
     await account.repo.save(device)

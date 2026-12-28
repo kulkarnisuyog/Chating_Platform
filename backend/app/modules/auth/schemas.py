@@ -35,6 +35,8 @@ class DevelopmentChallenge(BaseModel):
 
 
 class AccessResponse(BaseModel):
+    account_id: UUID
+    device_id: UUID
     access_token: str = Field(repr=False)
     token_type: str = "Bearer"
     expires_in: int

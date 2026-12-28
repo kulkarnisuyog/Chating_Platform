@@ -19,6 +19,9 @@ class AccountLimits:
             "lookup": (60, settings.lookup_per_minute, 86400, settings.lookup_per_day),
             "profile": (900, settings.profile_edits_per_15m),
             "rename": (900, settings.device_renames_per_15m),
+            "identity-device": (600, settings.identity_challenges_per_10m),
+            "identity-account": (3600, settings.identity_challenges_per_hour),
+            "identity-attempt": (600, settings.identity_attempts_per_10m),
         }
 
     async def check(self, action: str, user_id: UUID):

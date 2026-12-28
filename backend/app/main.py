@@ -20,6 +20,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import OtpService
 from app.modules.auth.sessions import SessionService
 from app.modules.devices.router import router as devices_router
+from app.modules.identities.router import router as identities_router
 from app.modules.users.router import router as users_router
 
 
@@ -57,6 +58,7 @@ app = FastAPI(title="Frap-E API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(devices_router)
+app.include_router(identities_router)
 app.include_router(users_router)
 
 
@@ -71,6 +73,11 @@ async def access_log(request: Request, call_next):
     start = time.monotonic()
     request_id = str(uuid4())
     request.state.request_id = request_id
+    if request.method == "POST" and request.scope["path"].startswith("/api/v1/devices/current/identity"):
+        size = request.headers.get("content-length", "")
+        if not size.isascii() or not size.isdigit() or len(size) > 4 or int(size) > 4096:
+            return JSONResponse({"detail": "Invalid request size"}, status_code=413,
+                                headers={"Cache-Control": "no-store"})
     error = None
     try:
         response = await call_next(request)

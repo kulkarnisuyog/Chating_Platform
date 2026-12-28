@@ -11,6 +11,10 @@ Alembic revision `0002` follows the unmodified `0001` baseline. PostgreSQL owns 
 
 Session expiry is evaluated at request time. The index deliberately includes expired rows until explicitly closed. The login transaction inserts the normalized phone on conflict do nothing, then locks the account row. This serializes sign-ups, device selection, refresh rotation and revocation for that user. It closes a previous open session before inserting its replacement. Indexes on expiry timestamps will support cleanup.
 
+## Device identity migration
+
+Revision `0006` adds [device identities](security/device-identities.md) without rewriting existing accounts, devices or sessions. The unique public key and fingerprint survive revocation. A partial unique index allows one unrevoked binding per device including a pending registration. A trigger prevents rebinding and reactivation. A second partial unique index allows one unconsumed challenge per device. The device foreign key determines the account. No server table stores a private signing key or wrapping key.
+
 ## Testing
 
 The test scripts use a standalone Compose file with a random project name, internal network, no published ports and temporary PostgreSQL and Redis storage. A session fixture checks the test hostnames and runs Alembic from an empty database. Tests compare mapped metadata with the database, downgrade the disposable schema to the baseline and reapply the migration. Never run a downgrade against a development database containing account data. Test cleanup uses Compose down only on the generated test project, without volume removal.

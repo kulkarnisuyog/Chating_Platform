@@ -36,6 +36,7 @@ services:
       context: ./frontend
       target: test
     image: relay-web-tests
+    volumes: ["./backend/tests/registration.json:/srv/registration.json:ro"]
   browser-api:
     build: ./backend
     environment:

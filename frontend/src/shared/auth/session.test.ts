@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 function grant() {
-  return Response.json({ access_token: "memory-only", installation_id: "test-install",
+  return Response.json({ account_id: "account", device_id: "device", access_token: "memory-only", installation_id: "test-install",
     session_id: "session", expires_in: 600 });
 }
 

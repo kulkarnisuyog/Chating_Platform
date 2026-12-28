@@ -50,6 +50,10 @@ export default function SessionPanel() {
         })}>Check access</button>
         <button onClick={() => run(() => session.logout())}>Log out</button>
         <button onClick={() => {
+          if (confirm("Permanently delete the local identity and revoke this device?"))
+            void run(() => session.revokeCurrentDevice());
+        }}>Forget this device</button>
+        <button onClick={() => {
           if (confirm("End every session for this account?")) void run(() => session.logout(true));
         }}>Log out everywhere</button>
       </> : challenge ? <form className="grid gap-3" onSubmit={event => {

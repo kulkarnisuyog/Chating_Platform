@@ -98,6 +98,7 @@ class SessionService:
         identity = Identity(user.id, session.id, device.id)
         access, lifetime = sign_access(self.settings, identity, now, expiry)
         return Grant(AccessResponse(
+            account_id=user.id, device_id=device.id,
             access_token=access, expires_in=lifetime, session_id=session.id,
             installation_id=device.installation_id, onboarding_required=user.username is None,
         ), raw, int((expiry - now).total_seconds()))

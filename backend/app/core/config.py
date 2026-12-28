@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     lookup_per_day: int = Field(default=600, gt=0)
     profile_edits_per_15m: int = Field(default=10, gt=0)
     device_renames_per_15m: int = Field(default=10, gt=0)
+    identity_challenges_per_10m: int = Field(default=5, gt=0)
+    identity_challenges_per_hour: int = Field(default=20, gt=0)
+    identity_attempts_per_10m: int = Field(default=5, gt=0)
+    identity_challenge_seconds: int = Field(default=120, gt=0, le=300)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @model_validator(mode="after")
