@@ -31,7 +31,7 @@ def account(api):
     """Create an independent post-OTP account or another device on the same account."""
     def create(username=None, *, phone=None, installation=None):
         phone = phone or f"+1{secrets.randbelow(10**10):010d}"
-        grant = api.portal.call(app.state.auth._start, phone, installation or uuid4())
+        grant = api.portal.call(api.app.state.auth._start, phone, installation or uuid4())
         headers = {"Authorization": "Bearer " + grant.public.access_token}
         if username:
             response = api.patch("/api/v1/users/me", headers=headers, json={

@@ -15,6 +15,10 @@ Session expiry is evaluated at request time. The index deliberately includes exp
 
 Revision `0006` adds [device identities](security/device-identities.md) without rewriting existing accounts, devices or sessions. The unique public key and fingerprint survive revocation. A partial unique index allows one unrevoked binding per device including a pending registration. A trigger prevents rebinding and reactivation. A second partial unique index allows one unconsumed challenge per device. The device foreign key determines the account. No server table stores a private signing key or wrapping key.
 
+## Synthetic checkpoints
+
+Revision `0007` adds `state_checkpoints`, `state_operations`, `state_receipts` and `continuity_metadata`. One outstanding operation per state and one finalized successor per revision are enforced by unique indexes. A trigger prevents update or deletion of receipts. The [isolated test protocol](security/state-coordination.md) owns these tables. No production messaging path writes them.
+
 ## Testing
 
 The test scripts use a standalone Compose file with a random project name, internal network, no published ports and temporary PostgreSQL and Redis storage. A session fixture checks the test hostnames and runs Alembic from an empty database. Tests compare mapped metadata with the database, downgrade the disposable schema to the baseline and reapply the migration. Never run a downgrade against a development database containing account data. Test cleanup uses Compose down only on the generated test project, without volume removal.
