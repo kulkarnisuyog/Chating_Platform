@@ -1,5 +1,7 @@
 # Frap-E threat model and browser release gates
 
+See the [3.3e decision register](production-readiness.md#decision-register) for production blockers, responsibilities and remaining assumptions.
+
 Checkpoint 3.1 design, 23 December 2026. Read alongside the [protocol decision](encryption-decision.md) and [data and recovery policy](privacy-model.md). All messaging protections below are proposals. The running application supports accounts and sessions only.
 
 ## Assets and trust boundaries

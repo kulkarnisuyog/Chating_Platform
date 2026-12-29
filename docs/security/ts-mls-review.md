@@ -1,5 +1,7 @@
 # 3.3a · ts-mls qualification
 
+See the [3.3e provider comparison](production-readiness.md#implementation-choice) for the updated advisory check and external review requirements.
+
 Reviewed 25 December 2026. The [browser prototype](browser-prototype.md) pins [ts-mls 2.0.1](https://github.com/LukaJCB/ts-mls/releases/tag/v2.0.1). Its peer requirements also changed the exact direct hash dependency to 2.5.1 and the locked cipher dependency to 2.5.0. All three are MIT licensed. The production frontend still excludes the prototype.
 
 ## Advisory review

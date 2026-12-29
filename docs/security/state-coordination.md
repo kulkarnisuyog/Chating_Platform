@@ -1,5 +1,7 @@
 # Frap-E checkpoint coordination (3.3d.1 and 3.3d.2)
 
+The [3.3e continuity review](production-readiness.md#continuity-storage-and-delivery) records what must change before considering live traffic. This test protocol remains isolated.
+
 ## Decision before implementation
 
 **Lost authorization response.** Even if one tab knows it never ran cryptography, it cannot establish that a suspended tab or cloned profile lacks the successful reply. The server cannot distinguish a lost reply from a crash after use. ARMED is irreversible. Never grant execution again, including to the same operation UUID. A status response is never permission. If a matching successor was durably staged, finalize that exact commitment without executing again. Otherwise quarantine the lineage, then retire it if the successor cannot be recovered. A timeout, logout, new session or possession of the signing key cannot establish non-use. Only a still RESERVED operation can be abandoned and its parent reserved again.

@@ -1,5 +1,7 @@
 # Frap-E encryption decision for checkpoint 3.1
 
+See the [3.3e production review](production-readiness.md) for updated library evidence and the unresolved conflict between competing Commits and irreversible authorization.
+
 Research snapshot, 23 December 2026. Proposed for review. No protocol is implemented or approved for production. See the [threat model and release gates](threat-model.md) and [privacy and recovery policy](privacy-model.md).
 
 ## Recommendation
