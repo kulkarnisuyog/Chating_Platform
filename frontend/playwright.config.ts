@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  reporter: process.env.FRAPE_CI_ANNOTATIONS === "true" ? [["./e2e/ci-reporter.ts"]] : undefined,
   workers: 1,
   timeout: 45_000,
   use: {

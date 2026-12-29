@@ -124,6 +124,7 @@ services:
     # No default route on this isolated network. Let Playwright control WebKit offline mode.
     environment:
       GIO_USE_NETWORK_MONITOR: base
+      FRAPE_CI_ANNOTATIONS: ${GITHUB_ACTIONS:-false}
     shm_size: 1gb
 volumes:
   test-faults:
