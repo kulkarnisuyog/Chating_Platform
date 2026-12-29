@@ -1,0 +1,5 @@
+# Use with compose.test.yaml and "run --no-deps" after building the separate lab image.
+services:
+  browsers:
+    image: frape-33f-lab
+    pull_policy: never

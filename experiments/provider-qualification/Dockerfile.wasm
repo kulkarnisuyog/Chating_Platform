@@ -1,0 +1,11 @@
+FROM frape-33f-rust AS cli
+RUN cargo install wasm-bindgen-cli --version '=0.2.130' --locked --bin wasm-bindgen
+
+FROM frape-33f-rust
+RUN rustup target add wasm32-unknown-unknown
+COPY wasm.lock.patch package.rs ./
+RUN patch Cargo.lock < wasm.lock.patch && sed -i 's/^openmls = .*/openmls = { version = "=0.10.0", features = ["js"] }/' Cargo.toml && \
+    printf '\n[lib]\npath = "package.rs"\ncrate-type = ["cdylib"]\n' >> Cargo.toml
+RUN cargo build --target wasm32-unknown-unknown --locked --lib --release
+COPY --from=cli /usr/local/cargo/bin/wasm-bindgen /usr/local/cargo/bin/
+RUN wasm-bindgen target/wasm32-unknown-unknown/release/frape_interop.wasm --target web --out-name openmls --out-dir /out

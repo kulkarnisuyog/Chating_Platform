@@ -1,5 +1,7 @@
 # Frap-E production messaging readiness · 3.3e
 
+See the [3.3f qualification results and owner decisions](provider-qualification.md) and [external review scope](independent-review-scope.md). The following record preserves the earlier proposals.
+
 28 December 2026 · Internal engineering review of `6ac07a5` · **Do not enable production messaging.**
 
 This is a decision record for review, not an independent security audit or authorization to ship. [PROJECT.md](../../PROJECT.md) places the encryption prototype in Phase 3 and direct chat in Phase 4. The [original MLS decision](encryption-decision.md) remains a historical snapshot. The recommendations below need separate approval. No application behavior changes here.

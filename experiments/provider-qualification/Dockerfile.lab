@@ -1,0 +1,10 @@
+FROM frape-33f-mls AS ts
+COPY bench.ts ./
+RUN ./node_modules/.bin/tsc --ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler bench.ts && \
+    ./node_modules/.bin/esbuild bench.ts --bundle --platform=browser --format=iife --target=es2022 --minify --outfile=bench.js
+
+FROM frape-33f-browsers
+COPY --from=ts /probe/bench.js lab/
+COPY --from=frape-33f-wasm-web /out/openmls.js /out/openmls_bg.wasm lab/
+COPY qualification.spec.ts e2e/
+RUN node -e 'const fs=require("node:fs"); for(const f of fs.readdirSync("lab")){const b=fs.readFileSync("lab/"+f); console.log(f,b.length,require("node:zlib").gzipSync(b,{level:9}).length)} const m=new WebAssembly.Module(fs.readFileSync("lab/openmls_bg.wasm")); if(!WebAssembly.Module.exports(m).some(e=>e.name==="package_length")) throw Error("Missing probe")'
