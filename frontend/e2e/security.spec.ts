@@ -240,8 +240,14 @@ test("nosniff rejects a mislabeled script and COOP severs the cross-origin opene
           if (e.target instanceof HTMLScriptElement && e.target.src.endsWith("=plain")) window.mimeBlocked = true;
         }, true);
       </script>
+      <body>
       <script nonce="${nonce}" src="/health/live?mime=script"></script>
-      <script nonce="${nonce}" src="/health/live?mime=plain"></script>
+      <template><script nonce="${nonce}" src="/health/live?mime=plain"></script></template>
+      <script nonce="${nonce}">
+        // Firefox can reject a speculative load and request it again when parsing resumes.
+        // Activate the plain script only after the blocking control has finished.
+        document.body.append(document.importNode(document.querySelector("template").content, true));
+      </script>
       <a href="${other}/control" rel="opener" target="_blank">Open</a>` });
   });
   await page.goto("/status");
