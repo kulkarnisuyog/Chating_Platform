@@ -1,5 +1,7 @@
 # Frap-E privacy and recovery policy
 
+The [3.3g recovery proposal](group-admission.md#user-experience-and-recovery) covers drafts, interrupted delivery, lost history and fresh admission. Online-only advancement and the proposed retention choices require owner approval. Ordinary verification is optional with visible trust state and key-change warnings. Sensitive use requires independent verification.
+
 The [3.3e review](production-readiness.md#identity-privacy-and-operations) distinguishes mandatory privacy decisions from optional features that remain disabled.
 
 Checkpoint 3.1 proposal, 23 December 2026. No messaging data exists in the current product. See the [protocol decision](encryption-decision.md), [threat model](threat-model.md) and [existing authentication contract](../authentication.md).

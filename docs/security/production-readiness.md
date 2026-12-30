@@ -1,5 +1,27 @@
 # Frap-E production messaging readiness · 3.3e
 
+## 3.3g update
+
+The [authority proposal](continuity-authority.md) and [joint recovery and admission rules](group-admission.md) supersede earlier sequencing recommendations. The [owner register](group-admission.md#owner-decisions) separates pending approvals from existing direction. Online-only remains provisional. External review is required before production release. Approval of a written specification does not authorize implementation.
+
+### Independent release gate
+
+Use the [quotation scope](independent-review-scope.md). Require reviewers independent of the implementation team, declared conflicts, MLS and browser security expertise, a frozen revision and explicit coverage of provider, crypto and storage backends, bindings, authentication, recovery, continuity, ordering, deployment, metadata and build provenance. Include modified former members, service substitution, loss of authority, backup restores and attempts to reauthorize a consumed parent. Require written evidence, scope gaps, severity, remediation and independent retest of all blockers, plus owner acceptance of residual risks and material-change review before live use. No audit was performed or commissioned here.
+
+### Before reconsidering OpenMLS Wasm
+
+Keep the [qualification evidence](provider-qualification.md#openmls) distinct from product behavior. CSP blocked compilation in all three engines. Further browser functionality is unverified. No policy exception is approved. Neither the CLI nor its flagged versions were found in the inspected provider target dependency graph. Host build tools can still affect generated artifacts.
+
+| Locked wasm-bindgen-cli 0.2.130 finding | Required disposition before reconsideration |
+| --- | --- |
+| serde_json 1.0.154 · RUSTSEC-2026-0650, 0649 and 0659 | Resolve all three with a reviewed toolchain using at least 1.0.157. Verify features and metadata handling. |
+| url 2.5.8 · RUSTSEC-2026-0592 | Require at least 2.5.9 and check generator versus test-server reachability. |
+| Unmaintained buf_redux 0.8.4, chrono 0.4.45, multipart 0.18.0, safemem 0.3.3 and twoway 0.1.8 | No patched releases identified for these notices. Remove or replace the dependency paths, or require documented independent disposition for each. |
+| Yanked serde, serde_core and serde_derive 1.0.229 | Resolve the [compiler compatibility issue](https://github.com/serde-rs/serde/issues/3088#issuecomment-7533912106) as a set. Recheck the compatible non-yanked 1.0.230 line or later. |
+| Yanked pin-project-lite 0.2.17 | Treat as a **soundness issue**. Incompatible projection and pinned destruction options could violate the drop guarantee. See the [maintainer changelog](https://github.com/taiki-e/pin-project-lite/blob/main/CHANGELOG.md) and [issue 100](https://github.com/taiki-e/pin-project-lite/issues/100). It was lock-only for the inspected Linux CLI graph. Require 0.2.19 or a reviewed later fix across all targets. |
+
+Recheck all four advisories and nine warnings, target and host graphs, matching CLI and binding versions, generated JS/Wasm provenance, support and browser policy compatibility. Require renewed qualification before selection. These blockers do not prevent provider-independent specification work. No dependency change is proposed for 3.3g.
+
 See the [3.3f qualification results and owner decisions](provider-qualification.md) and [external review scope](independent-review-scope.md). The following record preserves the earlier proposals.
 
 28 December 2026 · Internal engineering review of `6ac07a5` · **Do not enable production messaging.**
@@ -72,7 +94,7 @@ These are public records, not a fresh transitive dependency scan. Unpublished is
 These are proposed work boundaries, not approved implementations. Keep production messaging off throughout Phase 3. Exercise new protocol behavior only with synthetic data in isolation. Carry the existing three-engine, OpenMLS interoperability, CSP, TLS, privacy and production-exclusion checks forward. Record failures, retries, skips and unsupported platforms. A missing required result leaves its gate open.
 
 1. **3.3f · Provider qualification.** Compare exact locked builds under the same CSP with a common adapter. Demonstrate secure randomness, state restoration, negative cases, interop, crash recovery and measured resource costs in all three engines. Record unsupported targets, advisory mapping and reviewer scope. Select a provisional candidate or stop. No automatic switch to Wasm.
-2. **3.3g · Continuity and admission specification.** Approve the independent authority, recovery policy and joint ordering table before coding. Trace every crash boundary, competing admission, stale writer, lost reply, revocation and witness/database split. Independent review must find no path that reauthorizes consumed state. Stop on unresolved conflicts.
+2. **3.3g · Continuity and admission specification.** Document the authority, recovery policy, joint ordering table, decisions, future tests and independent release review requirements. Performing the review is not a closing condition. Stop before implementation pending approval.
 3. **3.3h · Durable continuity rehearsal.** In isolation prove restart, failover, database-only restoration, missing authority, interrupted finalization, simultaneous known restore and cloned-profile handling. Require exact receipt reconciliation or a visible stop. Demonstrate retirement without old-state reuse and document undetectable cases.
 4. **3.4 · Credentials and package distribution.** Replace test authentication in the isolated candidate. Reject substituted or revoked bindings, wrong account, invalid signature, replay, expired and duplicate claims. Demonstrate one winning claim under concurrency and safe replenishment without publishing private material.
 5. **3.5 · Group ordering.** Demonstrate one accepted successor per group parent, two competing changes, delayed proposals, lost receipts and Welcome gating. Require recipient validation, invalid-winner quarantine and no transition from a consumed parent.

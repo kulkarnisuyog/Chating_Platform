@@ -1,5 +1,7 @@
 # Frap-E threat model and browser release gates
 
+The [3.3g failure model](continuity-authority.md#goal-and-trust-boundary) adds stale writers, incomplete mirror commits, unsafe replica promotion and shared restore boundaries. A malicious participant can intentionally strand a sealed group. Limit admissions, alert on stalled transitions and require explicit recovery. Never trade away irreversible authorization to restore availability. See the [independent release gate](production-readiness.md#independent-release-gate).
+
 See the [3.3e decision register](production-readiness.md#decision-register) for production blockers, responsibilities and remaining assumptions.
 
 Checkpoint 3.1 design, 23 December 2026. Read alongside the [protocol decision](encryption-decision.md) and [data and recovery policy](privacy-model.md). All messaging protections below are proposals. The running application supports accounts and sessions only.

@@ -1,5 +1,7 @@
 # Frap-E checkpoint coordination (3.3d.1 and 3.3d.2)
 
+The following describes the existing isolated protocol. For the proposed durable service see the [3.3g authority contract](continuity-authority.md) and [joint interruption table](group-admission.md#joint-transition-table). The proposal preserves irreversible ARMED authorization for every operation. A device retirement never reopens a sealed group parent.
+
 The [3.3e continuity review](production-readiness.md#continuity-storage-and-delivery) records what must change before considering live traffic. This test protocol remains isolated.
 
 ## Decision before implementation
