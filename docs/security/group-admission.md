@@ -1,6 +1,6 @@
 # 3.3g · Group admission and recovery
 
-Specification only. The [authority contract](continuity-authority.md) and the following admission rules are proposals for review. No production provider, API or infrastructure is selected. The existing synthetic protocol remains unchanged.
+Decisions A–G govern the isolated 3.3h rehearsal. Production messaging remains disabled. See the [authority contract](continuity-authority.md).
 
 ## Invariants
 
@@ -32,7 +32,7 @@ N is a local revision. E is a group epoch. The group column applies to outgoing 
 
 ## User experience and recovery
 
-Online-only advancement remains provisional. A disconnected browser can show authorized retained local content under the approved retention policy. No new encryption, decryption, Commit, release or automatic resend while authority checks are unavailable. Distinguish waiting for a connection, waiting for another tab, restoring state, delivery unknown and rejoin required. Never label a draft as sent or a transport acknowledgement as read.
+Online-only advancement is approved for development only. A disconnected browser can show authorized retained local content under the approved retention policy. No new encryption, decryption, Commit, release or automatic resend while authority checks are unavailable. Distinguish waiting for a connection, waiting for another tab, restoring state, delivery unknown and rejoin required. Never label a draft as sent or a transport acknowledgement as read.
 
 Lost replies, process exit, competing tabs, quota, eviction, corruption, stale cloned profiles, revocation, interrupted deletion, missing proposals, disputed group order and backup restores can lead to different rows above. An outage alone does not establish permanent loss. Allow authenticated status checks on reconnect. Explain the consequence before destructive retirement.
 
@@ -42,15 +42,15 @@ If only a device lineage is lost, require the owner to confirm retirement, inval
 
 **Already directed:** verification is optional for ordinary conversations with visible unverified status and key-change warnings. Sensitive modes require verification of every current device and block on trust changes. External assessment is mandatory before release. No spending approved. Preserve CSP and never repeat an ARMED operation.
 
-The following are recommendations, not approvals. Decisions A–G govern the proposed rehearsal. Production choices H–K can wait for their release gates. The broader [release register](production-readiness.md#decision-register) remains applicable.
+A–G are approved for development only. H–K remain open. The broader [release register](production-readiness.md#decision-register) remains applicable.
 
-| ID | Approval requested | Recommendation and consequence |
+| ID | Decision | Scope and consequence |
 | --- | --- | --- |
 | A | Online-only advancement and potential loss | Require live continuity checks. Outages stop new messages and decryptions. An ambiguous grant may permanently strand a device. Offline advancement would require a separate design. |
 | B | Authority and development substitute | Approve the private PostgreSQL contract and separate single-host Docker rehearsal. Adds service latency and operational work. Does not authorize infrastructure purchases. |
 | C | Group contention and expiry | Serialize before outbound Commit execution. Keep a 120-second unarmed window with conditional cancellation. No armed takeover. Competing changes wait and hostile grants can stall a group. |
 | D | Loss and readmission | Require confirmation, permanent retirement and authorized fresh admission. Recreate an irrecoverably sealed group. Without an approver access may remain lost. |
-| E | History and offline drafts | Default to no persistent plaintext history or transfer. Keep offline drafts in memory only and clear on logout, lock or exit. Show gaps. Drafts and inaccessible history can be lost. |
+| E | History and offline drafts | Phase 4 must store local history only encrypted, before the direct-chat interface. History transfer is off by default. Keep drafts in memory only and clear on logout, lock or exit. Show gaps. |
 | F | Uncertain delivery | Keep only locally encrypted pending output, reconcile receipts before any exact retransmission and drop unauthorized output. Require user confirmation for an explicit new message after uncertainty. Duplicates or loss remain possible. |
 | G | Ordinary trust changes and recovery UX | Require acknowledgement of changed keys before ordinary sending resumes. Show trust loss on every affected conversation. Sensitive use requires renewed independent verification. Adds friction. |
 | H | Production failure domains and restore authority | Require separate operators, synchronous durability, dual approval for generation replacement and independent restore exercises. Budget and availability targets need sign-off. Reject unsafe promotion. |
@@ -58,9 +58,15 @@ The following are recommendations, not approvals. Decisions A–G govern the pro
 | J | Retention, abuse and operating limits | Before production, approve measured request budgets, per-device admission limits, expiry for pending delivery and diagnostics, backup deletion schedules and minimum non-reuse evidence. Keep publication disabled until numeric limits and privacy impact are reviewed. Shorter retention can force rejoin. |
 | K | Provider, reviewers and release | Continue synthetic TS and native Rust only. Approve a future provider, independent reviewer, budget, remediation and residual risk separately. No release while unresolved. |
 
-## Tests to add after approval
+## Phase 4 history boundary
 
-These are future acceptance cases, not tests performed in 3.3g. Use synthetic data and deterministic barriers. For every applicable table row assert execution count per operation at most one, no repeated observed message key or nonce, no premature output, no double activation and no stale head accepted. Include independent read-back of committed evidence.
+No history implementation in 3.3h. Before Phase 4 the owner must approve the history key design and what logout actually protects, including key access by another user of the same browser profile. Do not promise cryptographic isolation on logout merely because the UI locks. Rejoining or retiring an MLS lineage must never by itself delete history. Scope history independently of the replaceable group state.
+
+Encrypt the message and successor before opening the IndexedDB write transaction. Include the history store and journal in the same strict transaction, compare the original journal tag and atomically stage the encrypted record, successor, operation binding and signed finalization. Abort all writes on conflict or quota failure. Reconcile the exact receipt before activation and visibility, deduplicating by operation. A crash before commit leaves neither write. Never repeat an armed operation to fill a gap. Preserve previously accepted history during recovery.
+
+## Acceptance matrix
+
+See the [3.3h rehearsal and limits](continuity-authority.md#33h-development-and-test-rehearsal) for the coverage of this matrix. The remaining real group and delivery cases require later checkpoints. Use synthetic data and deterministic barriers. For every applicable table row assert execution count per operation at most one, no repeated observed message key or nonce, no premature output, no double activation and no stale head accepted. Include independent read-back of committed evidence.
 
 | Rehearsal | Required result |
 | --- | --- |
@@ -73,4 +79,4 @@ These are future acceptance cases, not tests performed in 3.3g. Use synthetic da
 | Offline, quota, eviction, corruption, Forget interruption, readmission and trust change | Correct visible state and isolation. No silent resend, old secrets or automatic history. Sensitive mode remains blocked until verified. |
 | Fresh Docker project on Windows, macOS and Linux, three browser engines | No extra host tools, public test routes, persistent test secrets or changes to existing data. Record unsupported or untested combinations. |
 
-**3.3g closes on documentation:** explicit assumptions, options, interface, interruption table, restore boundary, owner register, planned tests and independent review scope. No review execution is required here. Resolve A–G and any unsafe protocol ambiguity before implementation. The later rehearsal must demonstrate its invariants before proceeding. Actual distributed delivery, production failover, real account recovery, security assessment and release approval remain later gates.
+**3.3g closes on documentation:** explicit assumptions, options, interface, interruption table, restore boundary, owner register, planned tests and independent review scope. No review execution is required here. A–G are settled for the rehearsal. The later rehearsal must demonstrate its invariants before proceeding. Actual distributed delivery, production failover, real account recovery, security assessment and release approval remain later gates.

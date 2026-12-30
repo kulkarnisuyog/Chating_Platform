@@ -10,7 +10,7 @@ from app.db.checkpoints import Checkpoint, Fence
 from app.main import app, serve
 from app.modules.auth.models import Session
 from app.modules.identities.models import DeviceIdentity
-from .authority import Witness
+from .durable import Durable
 from .protocol import router
 
 if (os.environ.get("APP_ENV"), os.environ.get("POSTGRES_HOST"), os.environ.get("REDIS_HOST")) != (
@@ -19,9 +19,9 @@ if (os.environ.get("APP_ENV"), os.environ.get("POSTGRES_HOST"), os.environ.get("
     raise RuntimeError("Requires the disposable browser stack")
 
 
-class BrowserWitness(Witness):
-    def advance(self, state, old):
-        result = super().advance(state, old)
+class BrowserWitness(Durable):
+    def advance(self, state, old, snapshot, action):
+        result = super().advance(state, old, snapshot, action)
         if Path("/faults/gap").exists():
             raise HTTPException(503, "Test database commit interrupted")
         return result

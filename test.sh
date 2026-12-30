@@ -9,7 +9,8 @@ random_id() {
 }
 project="relay-test-$(random_id)"
 RELAY_TEST_PASSWORD=$(random_id)
-export RELAY_TEST_PASSWORD
+RELAY_AUTHORITY_PASSWORD=$(random_id)
+export RELAY_TEST_PASSWORD RELAY_AUTHORITY_PASSWORD
 compose_test() {
     if [ "$mode" = --hmr ]; then
         set -- -f compose.test-hmr.yaml "$@"
@@ -18,8 +19,17 @@ compose_test() {
 }
 
 mode=${1:-}
-trap 'compose_test down' EXIT
+trap 'compose_test down -v' EXIT
 trap 'exit 1' HUP INT TERM
+compose_test build authority
+compose_test up -d --wait authority-db
+compose_test run -T --rm --no-deps authority python -m checkpoints.durable provision
+compose_test up -d --wait authority
+compose_test exec -T authority python -m checkpoints.durable seed
+compose_test stop authority authority-db
+compose_test up -d --force-recreate --wait authority-db
+compose_test up -d --force-recreate --wait authority
+compose_test exec -T authority python -m checkpoints.durable verify
 if [ "$mode" = --hmr ]; then
     compose_test build browser-api browser-web gateway gateway-tls browsers
     compose_test up -d --wait test-db test-cache

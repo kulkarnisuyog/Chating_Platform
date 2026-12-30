@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import timedelta
 from uuid import uuid4
 
@@ -15,7 +16,7 @@ from app.main import app, access_log, invalid_input, RequestValidationError, lif
 from app.main import users_router, identities_router, devices_router
 from app.modules.identities.service import statement as enrollment
 from . import protocol as cp
-from .authority import Witness
+from .durable import Durable
 
 ORIGIN = "http://127.0.0.1:3000"
 WEB = {"Origin": ORIGIN, "X-Relay-CSRF": "1"}
@@ -76,7 +77,7 @@ class Client:
 def api():
     assert not any(path.startswith(cp.PREFIX) for path in app.openapi()["paths"])
     test_app = FastAPI(lifespan=lifespan)
-    test_app.state.witness = Witness()
+    test_app.state.witness = Durable()
     test_app.include_router(cp.router)
     for router in (users_router, identities_router, devices_router):
         test_app.include_router(router)
@@ -162,15 +163,76 @@ def test_expiry_and_stuck_state(client, monkeypatch):
     c.post("authorize", op, 409)
     assert c.post("cancel", op)["operation_status"] == "ABANDONED"
     c.post("authorize", op, 409)
+    # End the simulated API clock skew before asking the independent clock
+    # for another 120-second window. An hour-long reservation must fail.
+    c.post("reserve", c.base | dict(operation=str(uuid4()), kind="receive", input_hash="02"*32), 503)
+    monkeypatch.undo()
     new = c.reserve("receive")
     c.post("authorize", new)
     later += timedelta(days=7)
+    monkeypatch.setattr(cp, "utcnow", lambda: later)
     c.post("cancel", new, 409)
     assert c.post("reject", new)["status"] == "BLOCKED"
     c.post("authorize", new, 409)
     assert c.post("retire")["status"] == "RETIRED"
     c.post("initialize", expected=409)
     c.post("finalize", new | {"successor": "03"*32}, 409)
+
+
+def test_cancel_competes_with_authorize(client):
+    c = client
+    op = c.reserve("commit-out")
+    barrier = Barrier(2, timeout=10)
+
+    def submit(action):
+        body = c.signed(action, op)
+        barrier.wait()
+        return c.api.post(c.path + "/" + action, headers=c.headers, json=body)
+
+    with ThreadPoolExecutor(2) as pool:
+        cancel, authorize = pool.map(submit, ["cancel", "authorize"])
+    assert sorted([cancel.status_code, authorize.status_code]) == [200, 409]
+    armed = authorize.status_code == 200
+    assert authorize.json().get("execute_once", False) is armed
+    assert c.get().json()["status"] == ("ARMED" if armed else "READY")
+    c.post("authorize", op, 409)
+    c.post("cancel", op, 409)
+
+
+def test_delayed_grant_after_replacement(client):
+    c = client
+    old = c.reserve("commit-out")
+    delayed = c.signed("authorize", old)
+    c.post("cancel", old)
+    replacement = c.reserve("commit-out")
+    assert old["revision"] == replacement["revision"]
+    assert old["reservation"] != replacement["reservation"]
+    response = c.api.post(c.path + "/authorize", headers=c.headers, json=delayed)
+    assert response.status_code == 409 and "execute_once" not in response.json()
+    assert c.get().json()["reservation"] == replacement["reservation"]
+    assert c.post("authorize", replacement)["execute_once"]
+    c.post("authorize", replacement, 409)
+
+
+def test_interrupted_finalization_freezes_stale_mirror(client, monkeypatch):
+    c = client
+    op = c.reserve()
+    c.post("authorize", op)
+    witness = c.api.app.state.witness
+    advance = witness.advance
+
+    def interrupt(*args):
+        advance(*args)
+        raise cp.HTTPException(503, "Mirror commit lost")
+
+    monkeypatch.setattr(witness, "advance", interrupt)
+    saved = op | {"successor": "03"*32}
+    c.post("finalize", saved, 503)
+    monkeypatch.setattr(witness, "advance", advance)
+    assert c.sql("SELECT status FROM state_checkpoints WHERE id=:id") == "ARMED"
+    assert c.get().status_code == 503
+    c.post("finalize", saved, 503)
+    c.post("authorize", op, 503)
 
 
 def test_revocation_blocks_finalization(client):
@@ -248,7 +310,8 @@ def test_upgrade_from_0006_preserves_enrolled_device(api, account):
 def test_missing_witness_and_deleted_database_lineage(client):
     c = client
     witness = c.api.app.state.witness
-    c.api.app.state.witness = Witness()
+    c.api.app.state.witness = Durable()
+    c.api.app.state.witness.generation = uuid4()
     assert c.get().status_code == 503
     c.api.app.state.witness = witness
     c.sql("DELETE FROM continuity_metadata WHERE state_id=:id",
@@ -265,3 +328,27 @@ def test_retired_armed_lineage_is_terminal(client):
     c.post("cancel", op, 409)
     c.post("finalize", op | {"successor": "04"*32}, 409)
     c.post("initialize", expected=409)
+
+
+def test_retirement_requires_new_lineage(client):
+    c = client
+    old = c.reserve()
+    c.post("authorize", old)
+    c.post("retire")
+    c.post("initialize", expected=409)
+    c.base = dict(c.base, state=str(uuid4()), commitment="09"*32)
+    c.path = cp.PREFIX + "/" + c.base["state"]
+    assert c.post("initialize")["status"] == "READY"
+    c.post("authorize", old, 409)
+    assert c.post("authorize", c.reserve())["execute_once"]
+
+
+def test_restored_operation_cannot_reuse_abandoned_intent(client):
+    c = client
+    old = c.reserve()
+    c.post("cancel", old)
+    # Model an incomplete mirror restore retaining the current fence.
+    c.sql("DELETE FROM state_operations WHERE state_id=:id")
+    old.pop("reservation")
+    c.post("reserve", old, 503)
+    assert c.get().json()["status"] == "READY"

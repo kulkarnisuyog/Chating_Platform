@@ -69,7 +69,7 @@ The former direct API port 8000 is closed. Existing API_HOST_PORT entries have n
 
 ## Tests and verification
 
-The test scripts build an isolated stack with temporary PostgreSQL and Redis storage. Account and session flows run over certificate-verified HTTPS in Chromium, Firefox and WebKit. Only the insecure-context rejection case uses HTTP. The [browser security tests](docs/security/browser-hardening-plan.md#enforced-browser-policy-32a2) exercise the enforced CSP and response headers. All test trust stores are disposable. They can run without the development stack. Verification briefly interrupts the running development Redis service and requires setup first.
+The test scripts build an isolated stack with temporary PostgreSQL and Redis storage. They also recreate a [private continuity authority](docs/security/continuity-authority.md) and its separate database, then remove only the disposable test project's volumes on exit. Account and session flows run over certificate-verified HTTPS in Chromium, Firefox and WebKit. Only the insecure-context rejection case uses HTTP. The [browser security tests](docs/security/browser-hardening-plan.md#enforced-browser-policy-32a2) exercise the enforced CSP and response headers. All test trust stores are disposable. They can run without the development stack. Verification briefly interrupts the running development Redis service and requires setup first.
 
 | Task | PowerShell | macOS and Linux |
 | --- | --- | --- |

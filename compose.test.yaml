@@ -1,5 +1,30 @@
-# Standalone test stack. No host ports, persistent volumes or development network.
+# Disposable test stack. Only the authority database survives recreation within a run.
 services:
+  authority-db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: authority
+      POSTGRES_PASSWORD: ${RELAY_AUTHORITY_PASSWORD:?Run the test script}
+    networks: [continuity]
+    volumes: ["authority-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "authority", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 20
+  authority:
+    build: {context: ./backend, target: test}
+    environment:
+      AUTHORITY_PASSWORD: ${RELAY_AUTHORITY_PASSWORD:?Run the test script}
+      PYTHONPATH: /srv/tests
+    networks: [continuity]
+    volumes: ["authority-socket:/continuity", "drill-evidence:/drill"]
+    command: ["python", "-m", "checkpoints.durable", "serve"]
+    depends_on:
+      authority-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-m", "checkpoints.durable", "health"]
+      interval: 3s
+      retries: 15
   test-db:
     image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
@@ -21,6 +46,7 @@ services:
       timeout: 2s
       retries: 20
   api:
+    volumes: ["authority-socket:/continuity:ro"]
     build:
       context: ./backend
       target: test
@@ -53,8 +79,9 @@ services:
       POSTGRES_PASSWORD: ${RELAY_TEST_PASSWORD:?Run the test script}
     command: ["sh", "-ec", "export OTP_SECRET=$$(cat /proc/sys/kernel/random/uuid) JWT_SIGNING_SECRET=$$(cat /proc/sys/kernel/random/uuid); alembic upgrade head; exec env PYTHONPATH=/srv/tests python -m checkpoints.browser"]
     depends_on:
+      authority: {condition: service_healthy}
       gateway-tls: {condition: service_healthy}
-    volumes: ["test-socket:/run/relay", "test-public:/run/frape-ca:ro", "test-faults:/faults:ro"]
+    volumes: ["test-socket:/run/relay", "test-public:/run/frape-ca:ro", "test-faults:/faults:ro", "authority-socket:/continuity:ro"]
     healthcheck:
       test: ["CMD", "python", "check_health.py", "socket"]
       interval: 2s
@@ -127,6 +154,10 @@ services:
       FRAPE_CI_ANNOTATIONS: ${GITHUB_ACTIONS:-false}
     shm_size: 1gb
 volumes:
+  authority-data:
+  drill-evidence:
+  authority-socket:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m"}
   test-faults:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m"}
   test-public:
@@ -139,5 +170,7 @@ volumes:
       device: tmpfs
       o: size=1m
 networks:
+  continuity:
+    internal: true
   default:
     internal: true

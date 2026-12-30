@@ -77,6 +77,7 @@ for (const kind of ["readText", "apply", "update"]) {
         await closeDuring(page, id, kind, input, point);
         const resumed = await launch(await context.newPage());
         const run = (cmd: string, frame = "") => call(resumed, id, cmd, frame);
+        expect(await run("stagedCount")).toBe(point === "executed" ? "0" : "1");
         if (point === "executed") {
           await rejects(run("recover"));
           await rejects(run(kind, input));
@@ -170,6 +171,7 @@ for (const fault of ["quota", "abort", "evict", "restore", "damage", "race"] as 
         await storage(page, id, "restore");
       } else if (fault === "quota" || fault === "abort") {
         await rejects(call(page, id, "text", "", fault));
+        expect(await call(page, id, "stagedCount")).toBe("0");
       } else if (fault === "race") {
         const failed = rejects(call(page, id, "text", "", "before"));
         await expect(page).toHaveTitle("paused-before");

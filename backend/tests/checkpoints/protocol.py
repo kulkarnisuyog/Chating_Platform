@@ -1,4 +1,5 @@
 """Synthetic checkpoint API. Only mounted by the isolated pytest fixture."""
+from asyncio import to_thread
 from datetime import timedelta
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -61,7 +62,7 @@ async def checked(db, witness, identity, state, *, initial=False):
     if head and head.identity_id != identity.id:
         raise HTTPException(404, "Unknown state")
     fence = await db.get(Fence, state)
-    witness.check(state, fence)
+    await to_thread(witness.check, state, fence, await snapshot(db, head))
     if bool(head) != bool(fence):
         raise HTTPException(503, "Incomplete checkpoint")
     if not head and not initial:
@@ -106,6 +107,23 @@ async def status(state: UUID, request: Request, account: Current, operation: UUI
 async def outstanding(db, state):
     return await db.scalar(select(Operation).where(
         Operation.state_id == state, Operation.status.in_(["RESERVED", "ARMED", "BLOCKED"])))
+
+
+async def snapshot(db, head):
+    if not head:
+        return None
+    last = await db.scalar(select(Receipt).where(
+        Receipt.state_id == head.id, Receipt.revision == head.revision))
+    view = describe(head, await outstanding(db, head.id), last)
+    view["identity"] = str(head.identity_id)
+    for field in ("state", "operation", "reservation"):
+        if field in view:
+            view[field] = str(view[field])
+    if last:
+        view["receipt"]["operation"] = str(last.operation_id)
+    if "expires_at" in view:
+        view["expires_at"] = view["expires_at"].timestamp()
+    return view
 
 
 async def mutate(action, p, request, account):
@@ -185,7 +203,8 @@ async def mutate(action, p, request, account):
             db.add(receipt)
 
     await db.flush()
-    generation_id, sequence, token = witness.advance(p.state, fence)
+    generation_id, sequence, token = await to_thread(
+        witness.advance, p.state, fence, await snapshot(db, head), action)
     if not fence:
         fence = Fence(state_id=p.state)
         db.add(fence)

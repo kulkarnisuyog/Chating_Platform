@@ -24,6 +24,7 @@ Use a fresh shell to scope the temporary variables. In PowerShell use:
 
 ```powershell
 $env:RELAY_TEST_PASSWORD = [guid]::NewGuid().ToString('N')
+$env:RELAY_AUTHORITY_PASSWORD = [guid]::NewGuid().ToString('N')
 $env:COMPOSE_PROJECT_NAME = "frape-lab-" + [guid]::NewGuid().ToString('N')
 ```
 
@@ -31,18 +32,20 @@ In a POSIX shell use:
 
 ```sh
 export RELAY_TEST_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
+export RELAY_AUTHORITY_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
 export COMPOSE_PROJECT_NAME="frape-lab-$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
 ```
 
 Run these commands individually from that shell. Use the final cleanup command even after a failed case. The ordinary three browser spec files use the original test image. Only the last run selects the additional image. Keep its Compose override off build commands.
 
 ```sh
-docker compose -f compose.test.yaml build browser-api browser-web gateway gateway-tls browsers
-docker compose -f compose.test.yaml up -d --wait test-db test-cache
+docker compose -f compose.test.yaml build browser-api browser-web gateway gateway-tls browsers authority
+docker compose -f compose.test.yaml up -d --wait test-db test-cache authority-db
+docker compose -f compose.test.yaml run -T --rm --no-deps authority python -m checkpoints.durable provision
 docker compose -f compose.test.yaml up -d --wait browser-web
 docker compose -f compose.test.yaml run -T --rm --no-deps browsers sh /tool/test/accounts.sh mls.spec.ts checkpoint.spec.ts security.spec.ts --reporter=list
 docker compose -f compose.test.yaml -f experiments/provider-qualification/compose.yaml run -T --rm --no-deps browsers sh /tool/test/accounts.sh qualification.spec.ts --reporter=list
-docker compose -f compose.test.yaml down
+docker compose -f compose.test.yaml down -v
 ```
 
 To reproduce the report's separation of workloads, use a new project for each run, repeating setup and cleanup. The isolated runner installs the public test CA in the disposable container only. The qualification spec inserts nonce-authorized scripts in an intercepted status document. Browser code performs all provider operations under the server's original headers. Each engine reports measurements or a failed assertion. A missing CSP event does not establish that the module ran.

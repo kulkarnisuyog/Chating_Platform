@@ -23,13 +23,18 @@ export function replace(db: IDBDatabase, prev: Journal | undefined, data: Journa
   // Compare and swap in the same transaction. No async crypto inside IDB.
   const next = { ...data, tag: uuid() };
   return new Promise<Journal>((resolve, reject) => {
-    const tx = db.transaction("vault", "readwrite", { durability: "strict" });
+    // A second store participates in the same atomic write. The rehearsal
+    // records only a commitment, never history. Prepare all encrypted bytes first.
+    const tx = db.transaction(["vault", "observations"], "readwrite", { durability: "strict" });
     const store = tx.objectStore("vault");
     const get = store.get("journal");
     get.onsuccess = () => {
       if (get.result?.tag !== prev?.tag) return tx.abort();
       try {
         const save = store.put(next, "journal");
+        if (next.proof && !prev?.proof) {
+          tx.objectStore("observations").add({ staged: next.head.commitment });
+        }
         if (fault === "quota") throw new DOMException("Quota", "QuotaExceededError");
         if (fault === "abort") save.onsuccess = () => tx.abort();
       } catch (e) { tx.abort(); reject(e); }

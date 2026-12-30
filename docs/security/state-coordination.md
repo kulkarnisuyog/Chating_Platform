@@ -1,6 +1,6 @@
 # Frap-E checkpoint coordination (3.3d.1 and 3.3d.2)
 
-The following describes the existing isolated protocol. For the proposed durable service see the [3.3g authority contract](continuity-authority.md) and [joint interruption table](group-admission.md#joint-transition-table). The proposal preserves irreversible ARMED authorization for every operation. A device retirement never reopens a sealed group parent.
+The following describes the existing isolated protocol. For the service specification and isolated rehearsal see the [3.3g authority contract](continuity-authority.md) and [joint interruption table](group-admission.md#joint-transition-table). The proposal preserves irreversible ARMED authorization for every operation. A device retirement never reopens a sealed group parent.
 
 The [3.3e continuity review](production-readiness.md#continuity-storage-and-delivery) records what must change before considering live traffic. This test protocol remains isolated.
 
@@ -55,9 +55,9 @@ Use opaque commitments to the complete encrypted record including authenticated 
 
 ### Continuity boundary
 
-An [in-memory test witness](../../backend/tests/checkpoints/authority.py) holds a generation and, for each state, a sequence and random token. Every mutation including authorization changes the fence, even when the MLS revision stays constant. The database mirror is checked on reads, and every write compares and advances the witness before database commit. The account lock serializes normal requests. A failed database commit after the witness advances leaves the old database behind and freezes the lineage. There is intentionally no automatic reset or lease takeover.
+A [private PostgreSQL authority](../../backend/tests/checkpoints/durable.py) holds a generation and, for each state, a sequence and random token. Every mutation including authorization changes the fence, even when the MLS revision stays constant. The database mirror is checked on reads, and every write compares and advances the witness before database commit. The account lock serializes normal requests. A failed database commit after the witness advances leaves the old database behind and freezes the lineage. There is intentionally no automatic reset or lease takeover.
 
-The tests simulate a database rollback by restoring the affected rows and their earlier fence, and also remove an entire lineage while preserving the witness. This is a model of whole-snapshot rollback under an honest service. It cannot detect arbitrary database edits that preserve the current fence. The witness is disposable, single-process and lacks production durability. Losing both histories or restoring them together is outside the guarantee. A real deployment requires independent durable continuity and recovery procedures before live use.
+The tests simulate a database rollback by restoring the affected rows and their earlier fence, and also remove an entire lineage while preserving the witness. This is a model of whole-snapshot rollback under an honest service. It cannot detect arbitrary database edits that preserve the current fence. The single-host test authority survives container recreation within a test run. Its project volumes are disposable. Losing both histories or restoring them together is outside the guarantee. A real deployment requires independent durable continuity and recovery procedures before live use.
 
 Run the normal project test script for migration, signature, ownership, races, expiry, receipt, rejection, revocation, outage and rollback cases.
 
@@ -73,7 +73,7 @@ The [coordinator](../../frontend/prototype/coordination.ts) acquires a per-accou
 
 ### Durable transitions
 
-The [journal](../../frontend/prototype/journal.ts) compares an opaque local tag before every replacement in a strict IndexedDB transaction. The encrypted record contains encoded MLS state, received envelope digests and the last output with its operation UUID. The commitment covers digests of the authenticated metadata and ciphertext plus the IV. Authenticated metadata includes format version, account, device, identity, state, witness generation, group and revision. The decoded graph is cloned before clearing the plaintext buffer. Local markers, revisions, IVs, commitments and signed proofs are visible metadata. Keep the synthetic audit store, which tracks equality of keys and nonces, out of production.
+The [journal](../../frontend/prototype/journal.ts) compares an opaque local tag before every replacement in a strict IndexedDB transaction. The encrypted record contains encoded MLS state, received envelope digests and the last output with its operation UUID. The commitment covers digests of the authenticated metadata and ciphertext plus the IV. Authenticated metadata includes format version, account, device, identity, state, witness generation, group and revision. The decoded graph is cloned before clearing the plaintext buffer. Local markers, revisions, IVs, commitments and signed proofs are visible metadata. Keep the synthetic audit store, which tracks equality of keys and nonces, out of production. The rehearsal writes a second commitment marker to the observations store in the same transaction as the staged successor. It checks both after page death, quota failure and abort. No message archive exists. See the [approved Phase 4 boundary](group-admission.md#phase-4-history-boundary).
 
 Persist an intent before reservation so a lost reply can be reconciled. Only the original successful authorization response can start MLS execution. Status checks never grant permission. A surviving marker against ARMED or BLOCKED cannot restart execution. A confirmed unused reservation can be cancelled. A stale writer or damaged record fails closed.
 

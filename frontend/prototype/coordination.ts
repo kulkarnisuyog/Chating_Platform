@@ -36,6 +36,13 @@ async function run(id: string, command: string, frame = "", fault = "") {
   const db = await openVault(name(id));
   try {
     if (command === "audit") return await audit(db);
+    if (command === "stagedCount") {
+      const staged = (await transaction(db, s => s.getAll(), "observations")).filter(x => x.staged);
+      const journal = await read(db);
+      ensure(journal && journal.head.revision === staged.length);
+      if (staged.length) ensure(staged.at(-1).staged === journal.head.commitment);
+      return String(staged.length);
+    }
     if (command === "count") return String((await transaction(db, s => s.getAll(), "observations"))
       .filter(x => x.execution).length);
     if (command === "logout") { await session.logout(); return "ok"; }
